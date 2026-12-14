@@ -9,10 +9,12 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable([
     'name',
+    'username',
     'email',
     'password',
     'role',
@@ -46,6 +48,27 @@ class User extends Authenticatable
     protected $appends = [
         'avatar_url',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            if (! empty($user->username)) {
+                return;
+            }
+
+            $seed = explode('@', (string) ($user->email ?? ''))[0] ?: (string) ($user->name ?? 'user');
+            $base = Str::slug($seed, '_') ?: 'user';
+            $candidate = $base;
+            $suffix = 1;
+
+            while (static::query()->where('username', $candidate)->exists()) {
+                $candidate = "{$base}_{$suffix}";
+                $suffix++;
+            }
+
+            $user->username = $candidate;
+        });
+    }
 
     public function getAvatarUrlAttribute(): ?string
     {

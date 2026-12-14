@@ -14,19 +14,21 @@ class AuthControllerTest extends TestCase
     {
         $user = User::create([
             'name' => 'Test User',
+            'username' => 'testuser',
             'email' => 'user@example.com',
             'password' => 'password',
             'role' => 'karyawan',
         ]);
 
         $loginResponse = $this->postJson('/api/login', [
-            'email' => $user->email,
+            'username' => $user->username,
             'password' => 'password',
         ]);
 
         $loginResponse
             ->assertOk()
             ->assertJsonPath('role', 'karyawan')
+            ->assertJsonPath('user.username', 'testuser')
             ->assertJsonStructure(['token']);
 
         $token = $loginResponse->json('token');
@@ -42,7 +44,7 @@ class AuthControllerTest extends TestCase
     public function test_login_rejects_invalid_credentials(): void
     {
         $this->postJson('/api/login', [
-            'email' => 'user@example.com',
+            'username' => 'testuser',
             'password' => 'wrong-password',
         ])->assertUnauthorized();
     }
@@ -51,13 +53,14 @@ class AuthControllerTest extends TestCase
     {
         $admin = User::create([
             'name' => 'Admin User',
+            'username' => 'adminuser',
             'email' => 'admin@example.com',
             'password' => 'password',
             'role' => 'admin',
         ]);
 
         $this->postJson('/api/login', [
-            'email' => $admin->email,
+            'username' => $admin->username,
             'password' => 'password',
         ])->assertForbidden()
             ->assertJsonPath('message', 'Akun admin masuk melalui web Laravel. Aplikasi mobile hanya untuk HRD dan karyawan.');

@@ -215,6 +215,62 @@ class FaceRecognitionIntegrationTest extends TestCase
             ->assertJsonPath('reason', 'OK');
     }
 
+    public function test_check_in_auto_syncs_stored_admin_faces_when_face_service_reports_unregistered(): void
+    {
+        Storage::fake('public');
+
+        $employee = $this->makeUser('karyawan');
+        Storage::disk('public')->put('faces/front.jpg', UploadedFile::fake()->image('front.jpg', 300, 300)->get());
+        Storage::disk('public')->put('faces/left.jpg', UploadedFile::fake()->image('left.jpg', 300, 300)->get());
+        $employee->forceFill([
+            'face_depan' => 'faces/front.jpg',
+            'face_samping_kiri' => 'faces/left.jpg',
+            'face_samping_kanan' => 'assets/design/face-right.png',
+            'is_face_registered' => false,
+        ])->save();
+
+        Http::fake([
+            'http://127.0.0.1:8001/verify' => Http::sequence()
+                ->push([
+                    'success' => false,
+                    'matched' => false,
+                    'reason' => 'WAJAH_BELUM_TERDAFTAR',
+                    'message' => 'Wajah akun ini belum didaftarkan.',
+                    'score' => null,
+                    'threshold' => 0.65,
+                    'user_id' => $employee->id,
+                ], 200)
+                ->push([
+                    'success' => true,
+                    'matched' => true,
+                    'reason' => 'OK',
+                    'message' => 'Berhasil presensi (Karyawan Test)',
+                    'score' => 0.84,
+                    'threshold' => 0.65,
+                    'user_id' => $employee->id,
+                ], 200),
+            'http://127.0.0.1:8001/register-batch' => Http::response([
+                'success' => true,
+                'user_id' => $employee->id,
+                'saved' => 2,
+                'photos' => 2,
+                'in_current_model' => true,
+            ], 200),
+        ]);
+
+        Sanctum::actingAs($employee);
+
+        $this->post('/api/attendance/check-in', [
+            'foto' => UploadedFile::fake()->image('in.jpg', 320, 320),
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('face_verified', true)
+            ->assertJsonPath('similarity', 84);
+
+        $this->assertTrue((bool) $employee->fresh()->is_face_registered);
+        Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:8001/register-batch');
+    }
+
     private function makeUser(string $role): User
     {
         return User::create([

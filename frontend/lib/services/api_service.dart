@@ -89,10 +89,10 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> login(String email, String password) async {
+  Future<Map<String, dynamic>> login(String username, String password) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/login',
-      data: {'email': email, 'password': password},
+      data: {'username': username, 'password': password},
     );
     return response.data ?? <String, dynamic>{};
   }

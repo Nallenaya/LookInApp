@@ -1,6 +1,6 @@
 {
   "model_name": "Facenet512",
-  "threshold": 0.7152,
+  "threshold": 0.65,
   "metric": "deepface_facenet512_cosine_top3",
   "target_far": 0.01,
   "min_threshold": 0.6,

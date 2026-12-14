@@ -11,25 +11,25 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   Future<void> _handleLogin() async {
     if (_formKey.currentState!.validate()) {
-      final email = _emailController.text.trim();
+      final username = _usernameController.text.trim();
       final password = _passwordController.text;
 
       final authProvider = context.read<AuthProvider>();
-      final success = await authProvider.login(email, password);
+      final success = await authProvider.login(username, password);
 
       if (!mounted) return;
 
@@ -147,7 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 28),
 
-                      // Username / Email input field
+                      // Username input field
                       Container(
                         decoration: BoxDecoration(
                           color: Colors.white,
@@ -155,8 +155,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           border: Border.all(color: const Color(0xFF7A7D84), width: 1.5),
                         ),
                         child: TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
+                          controller: _usernameController,
+                          keyboardType: TextInputType.text,
                           style: const TextStyle(fontSize: 15, color: Color(0xFF17191D)),
                           decoration: const InputDecoration(
                             hintText: 'Username',
@@ -172,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
-                              return 'Username atau Email tidak boleh kosong';
+                              return 'Username tidak boleh kosong';
                             }
                             return null;
                           },

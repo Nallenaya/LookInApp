@@ -36,13 +36,13 @@ class AuthProvider with ChangeNotifier {
 
   Future<bool> trySilentReauth() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedEmail = prefs.getString('saved_email');
+    final savedUsername = prefs.getString('saved_username');
     final savedPassword = prefs.getString('saved_password');
-    if (savedEmail == null || savedPassword == null) return false;
+    if (savedUsername == null || savedPassword == null) return false;
 
     debugPrint('Attempting silent re-authentication with saved credentials...');
     try {
-      final data = await api.login(savedEmail, savedPassword);
+      final data = await api.login(savedUsername, savedPassword);
       final token = data['token'] ?? data['access_token'];
       final role = data['role'] ?? (data['user'] as Map?)?['role'];
       final userId = (data['user'] as Map?)?['id'];
@@ -64,7 +64,7 @@ class AuthProvider with ChangeNotifier {
     return false;
   }
 
-  Future<bool> login(String email, String password) async {
+  Future<bool> login(String username, String password) async {
     _isLoading = true;
     _errorMessage = '';
     notifyListeners();
@@ -73,7 +73,7 @@ class AuthProvider with ChangeNotifier {
     debugPrint('Attempt login to: $fullUrl');
 
     try {
-      final data = await api.login(email, password);
+      final data = await api.login(username, password);
       final token = data['token'] ?? data['access_token'];
       final role = data['role'] ?? (data['user'] as Map?)?['role'];
       final userId = (data['user'] as Map?)?['id'];
@@ -90,7 +90,7 @@ class AuthProvider with ChangeNotifier {
         await prefs.setString('token', _token!);
         await prefs.setString('role', _role!);
         if (_userId != null) await prefs.setInt('user_id', _userId!);
-        await prefs.setString('saved_email', email);
+        await prefs.setString('saved_username', username);
         await prefs.setString('saved_password', password);
 
         _isLoading = false;

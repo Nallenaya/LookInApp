@@ -346,7 +346,7 @@
 
                 <div class="field-group">
                     <label class="field-label">Username Akun Karyawan</label>
-                    <input type="text" class="field-input" value="{{ explode('@', $employee->email)[0] }}" readonly>
+                    <input type="text" name="username" class="field-input" value="{{ $employee->username ?: explode('@', $employee->email)[0] }}" readonly>
                 </div>
 
                 <div class="field-group">

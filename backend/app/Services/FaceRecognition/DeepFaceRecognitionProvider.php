@@ -15,7 +15,9 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
 
     public function enroll(User $user, UploadedFile $image, string $pose = 'front'): void
     {
-        $response = $this->request()
+        $timeout = max(60, (int) config('services.face_recognition.timeout', 15));
+
+        $response = $this->request($timeout)
             ->attach('file', $image->get(), $image->getClientOriginalName() ?: 'face.jpg')
             ->post('/register', [
                 'user_id' => (string) $user->id,
@@ -68,7 +70,8 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
             'up' => 'up',
         ];
 
-        $pending = $this->request();
+        $timeout = max(120, (int) config('services.face_recognition.timeout', 15) * 3);
+        $pending = $this->request($timeout);
         $attachedCount = 0;
 
         foreach ($poseFiles as $key => $file) {
@@ -177,6 +180,116 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
     {
         $this->lastVerificationResult = null;
 
+        $data = $this->sendVerifyRequest($user, $image);
+        $reason = (string) ($data['reason'] ?? '');
+
+        if (in_array($reason, ['WAJAH_BELUM_TERDAFTAR', 'AKUN_BELUM_DI_MODEL'], true)) {
+            $synced = $this->syncStoredUserFaces($user);
+            if (! $synced && $reason === 'AKUN_BELUM_DI_MODEL') {
+                $synced = $this->reloadTemplates();
+            }
+
+            if ($synced) {
+                $data = $this->sendVerifyRequest($user, $image);
+                $reason = (string) ($data['reason'] ?? '');
+            }
+        }
+
+        $this->lastVerificationResult = [
+            'success' => (bool) ($data['success'] ?? false),
+            'matched' => (bool) ($data['matched'] ?? false),
+            'score' => isset($data['score']) && is_numeric($data['score']) ? (float) $data['score'] : null,
+            'threshold' => isset($data['threshold']) && is_numeric($data['threshold']) ? (float) $data['threshold'] : null,
+            'reason' => $reason,
+            'message' => $this->formatRejectionMessage($reason, $data['message'] ?? null),
+        ];
+
+        return (bool) ($data['success'] ?? false) && (bool) ($data['matched'] ?? false);
+    }
+
+    public function syncStoredUserFaces(User $user): bool
+    {
+        $poseMap = [
+            'face_depan' => 'front',
+            'face_samping_kiri' => 'left',
+            'face_samping_kanan' => 'right',
+            'face_menunduk' => 'down',
+            'face_menengadah' => 'up',
+        ];
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $attachments = [];
+
+        foreach ($poseMap as $column => $pose) {
+            $path = $user->{$column};
+            if (! is_string($path) || $path === '' || str_starts_with($path, 'assets/')) {
+                continue;
+            }
+            if (! $disk->exists($path)) {
+                continue;
+            }
+
+            $contents = $disk->get($path);
+            if (! is_string($contents) || $contents === '') {
+                continue;
+            }
+
+            $attachments[] = [
+                'pose' => $pose,
+                'filename' => basename($path) ?: "{$pose}.jpg",
+                'contents' => $contents,
+            ];
+        }
+
+        if ($attachments === []) {
+            return false;
+        }
+
+        $timeout = max(120, (int) config('services.face_recognition.timeout', 15) * 3);
+
+        try {
+            $pending = $this->request($timeout);
+            foreach ($attachments as $item) {
+                $pending = $pending->attach($item['pose'], $item['contents'], $item['filename']);
+            }
+
+            $response = $pending->post('/register-batch', [
+                'user_id' => (string) $user->id,
+                'person_name' => $user->name,
+                'replace' => 'true',
+            ]);
+        } catch (Throwable $exception) {
+            \Illuminate\Support\Facades\Log::warning('Automatic face sync failed during verification', [
+                'user_id' => $user->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return false;
+        }
+
+        if (! $response->successful()) {
+            return false;
+        }
+
+        $data = $response->json();
+        $saved = is_array($data) ? (int) ($data['saved'] ?? 0) : 0;
+        if ($saved <= 0 && ! (bool) ($data['success'] ?? false)) {
+            return false;
+        }
+
+        $user->forceFill([
+            'is_face_registered' => true,
+            'face_enrolled_at' => now(),
+        ])->save();
+
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sendVerifyRequest(User $user, UploadedFile $image): array
+    {
         try {
             $response = $this->request()
                 ->attach('file', $image->get(), $image->getClientOriginalName() ?: 'capture.jpg')
@@ -214,16 +327,16 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
             );
         }
 
-        $this->lastVerificationResult = [
-            'success' => (bool) ($data['success'] ?? false),
-            'matched' => (bool) ($data['matched'] ?? false),
-            'score' => isset($data['score']) && is_numeric($data['score']) ? (float) $data['score'] : null,
-            'threshold' => isset($data['threshold']) && is_numeric($data['threshold']) ? (float) $data['threshold'] : null,
-            'reason' => $reason,
-            'message' => $this->formatRejectionMessage($reason, $data['message'] ?? null),
-        ];
+        return $data;
+    }
 
-        return (bool) ($data['success'] ?? false) && (bool) ($data['matched'] ?? false);
+    private function reloadTemplates(): bool
+    {
+        try {
+            return $this->request(15)->post('/reload')->successful();
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     public function removeEnrollment(User $user): void

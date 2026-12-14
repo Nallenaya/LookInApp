@@ -319,6 +319,11 @@
             color: #D32F2F;
             border: 1px solid #FFCCC7;
         }
+        .alert-banner.warning {
+            background: #FFFBE6;
+            color: #AD6800;
+            border: 1px solid #FFE58F;
+        }
 
         /* Responsive */
         @media (max-width: 992px) {
@@ -439,6 +444,11 @@
             @if (session('success'))
                 <div class="alert-banner success">
                     <span>✓</span> {{ session('success') }}
+                </div>
+            @endif
+            @if (session('warning'))
+                <div class="alert-banner warning">
+                    <span>⚠</span> {{ session('warning') }}
                 </div>
             @endif
             @if (session('error'))

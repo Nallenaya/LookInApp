@@ -230,8 +230,8 @@
         <form method="POST" action="{{ route('admin.login.submit') }}">
             @csrf
             <div class="form-group">
-                <label for="email">Email ID</label>
-                <input id="email" name="email" type="email" value="{{ old('email', 'admin@lookin.com') }}" placeholder="Masukkan Email ID" required autofocus>
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" value="{{ old('username', 'admin') }}" placeholder="Masukkan Username" required autofocus>
             </div>
 
             <div class="form-group">

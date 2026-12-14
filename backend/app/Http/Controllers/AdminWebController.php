@@ -32,12 +32,12 @@ class AdminWebController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'username' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
-            return back()->withErrors(['email' => 'Email atau password salah.'])->onlyInput('email');
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            return back()->withErrors(['username' => 'Username atau password salah.'])->onlyInput('username');
         }
 
         $request->session()->regenerate();
@@ -49,8 +49,8 @@ class AdminWebController extends Controller
             $request->session()->regenerateToken();
 
             return back()->withErrors([
-                'email' => 'Halaman ini hanya untuk admin. HRD dan karyawan menggunakan aplikasi mobile.',
-            ])->onlyInput('email');
+                'username' => 'Halaman ini hanya untuk admin. HRD dan karyawan menggunakan aplikasi mobile.',
+            ])->onlyInput('username');
         }
 
         return redirect()->intended(route('admin.dashboard'));
@@ -466,7 +466,7 @@ class AdminWebController extends Controller
             'division' => ['nullable', 'string', 'max:100'],
             'position' => ['nullable', 'string', 'max:100'],
             'address' => ['nullable', 'string'],
-            'username' => ['nullable', 'string', 'max:100'],
+            'username' => ['nullable', 'string', 'max:100', 'unique:users,username'],
             'password' => ['required', 'string', 'min:6'],
             'face_depan' => ['nullable', 'image', 'max:5120'],
             'face_samping_kiri' => ['nullable', 'image', 'max:5120'],
@@ -477,6 +477,7 @@ class AdminWebController extends Controller
 
         $userData = [
             'name' => $validated['name'],
+            'username' => ! empty($validated['username']) ? trim($validated['username']) : null,
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?? null,
             'division' => $validated['division'] ?? null,
@@ -487,6 +488,7 @@ class AdminWebController extends Controller
             'role' => 'karyawan',
             'is_active' => true,
             'shift_time' => '08:00:00 - 17:00:00',
+            'branch' => 'Kantor Yogyakarta',
             'joined_date' => today()->toDateString(),
         ];
 
@@ -594,6 +596,7 @@ class AdminWebController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['nullable', 'string', 'max:100', Rule::unique('users')->ignore($employee->id)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($employee->id)],
             'phone' => ['nullable', 'string', 'max:50'],
             'division' => ['nullable', 'string', 'max:100'],
@@ -601,6 +604,10 @@ class AdminWebController extends Controller
             'address' => ['nullable', 'string'],
             'password' => ['nullable', 'string', 'min:6'],
         ]);
+
+        if (array_key_exists('username', $validated) && trim((string) $validated['username']) === '') {
+            unset($validated['username']);
+        }
 
         if (!empty($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);

@@ -1,6 +1,6 @@
 -- LookInApp Database Dump
 -- Compatible with MySQL 8.0+ / MariaDB / phpMyAdmin / Laravel
--- Generation Time: 2026-11-14
+-- Generation Time: 2026-12-14
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -123,10 +123,6 @@ CREATE TABLE `migrations` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Dumping data for table `migrations`
---
-
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (1, '0001_01_01_000000_create_users_table', 1),
 (2, '0001_01_01_000001_create_cache_table', 1),
@@ -142,7 +138,8 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (12, '2026_11_02_220000_add_employee_profile_and_break_columns', 1),
 (13, '2026_11_14_110000_add_attachment_to_employee_requests_table', 1),
 (14, '2026_11_14_120000_add_face_recognition_and_attachment_meta', 1),
-(15, '2026_12_14_000000_create_face_service_tables', 1);
+(15, '2026_12_14_000000_create_face_service_tables', 1),
+(16, '2026_12_14_120000_add_username_to_users_table', 1);
 
 -- --------------------------------------------------------
 
@@ -211,6 +208,7 @@ DROP TABLE IF EXISTS `users`;
 CREATE TABLE `users` (
   `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `username` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `email_verified_at` timestamp NULL DEFAULT NULL,
   `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -239,35 +237,35 @@ CREATE TABLE `users` (
   `face_enrolled_at` timestamp NULL DEFAULT NULL,
   `is_face_registered` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
+  UNIQUE KEY `users_username_unique` (`username`),
   UNIQUE KEY `users_email_unique` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `users`
--- Note: All user accounts have password: password123
+-- 3 akun default demo (ID 1-3: admin, hrd, karyawan) + 9 karyawan dataset wajah (ID 4-12)
+-- Password akun demo (ID 1-11): password123
+-- Login menggunakan username + password
 --
 
-INSERT INTO `users` (`id`, `name`, `email`, `email_verified_at`, `password`, `role`, `remember_token`, `created_at`, `updated_at`, `is_active`, `employee_id`, `phone`, `division`, `position`, `address`, `gender`, `birth_date`, `joined_date`, `shift_time`, `branch`, `avatar`, `face_depan`, `face_samping_kiri`, `face_samping_kanan`, `face_menunduk`, `face_menengadah`, `face_embedding`, `face_enrolled_at`, `is_face_registered`) VALUES
-(1, 'Jane Cooper', 'admin@lookin.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'admin', NULL, '2026-10-31 05:03:20', '2026-11-02 15:47:21', 1, '20210000', '081298765430', 'Manajemen', 'Administrator', 'Jl. Sudirman No. 45, Jakarta Pusat', 'Perempuan', '1995-04-12', '2020-06-25', '08:00:00 - 17:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(2, 'HRD LookIn', 'hrd@lookin.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'hrd', NULL, '2026-10-31 05:03:20', '2026-11-02 15:47:21', 1, 'HR-001', '081122334455', 'Human Resources', 'HR Manager', 'Jakarta Selatan', 'Perempuan', '1992-05-14', '2021-01-10', '08:00:00 - 17:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(3, 'Khanza Nibras', 'karyawan@lookin.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-10-31 05:03:20', '2026-11-02 15:47:22', 1, 'K-002', '081345678912', 'Divisi Desain', 'UI/UX Designer', 'Yogyakarta', 'Perempuan', '2000-02-18', '2023-01-10', '09:00:00 - 18:00:00', 'Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(4, 'Aldo Saputra', 'mas@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:20', '2026-11-03 05:53:06', 1, 'K-086', '081234567890', 'Divisi IT', 'Programmer', 'Solo', 'Laki-Laki', '1998-03-22', '2022-03-01', '08:00:00 - 17:00:00', 'Solo', NULL, 'faces/xUdKZYLWG3DWeQXMj3nXVwUf8FC2dKLlbtxxIJ3G.png', NULL, NULL, NULL, NULL, NULL, '2026-11-03 05:53:06', 1),
-(5, 'Mochammad Elang', 'elang@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:20', '2026-11-02 15:47:22', 1, 'K-001', '081298765431', 'Divisi Operasional', 'Staff Operasional', 'Semarang', 'Laki-Laki', '1999-07-15', '2022-06-15', '08:00:00 - 17:00:00', 'Semarang', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(6, 'Nallenaya Ilham', 'ilham@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:21', '2026-11-02 15:47:22', 1, 'K-003', '081398761234', 'Divisi IT', 'Mobile Developer', 'Bandung', 'Laki-Laki', '1997-11-20', '2021-08-01', '08:00:00 - 17:00:00', 'Bandung', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(7, 'Mohamad Rahmat', 'rahmat@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:21', '2026-11-02 15:47:22', 1, 'K-004', '081277665544', 'Divisi HRD', 'Recruiter', 'Surabaya', 'Laki-Laki', '1995-09-09', '2020-11-15', '08:00:00 - 17:00:00', 'Surabaya', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(8, 'Faudhan Adzin', 'faudhan@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:21', '2026-11-02 15:47:22', 1, 'K-005', '081266554433', 'Divisi Marketing', 'SEO Specialist', 'Jakarta Barat', 'Laki-Laki', '1996-04-12', '2022-01-20', '09:00:00 - 18:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(9, 'Reza Pratama', 'reza@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:22', '2026-11-02 15:47:23', 1, 'K-006', '081255443322', 'Divisi Keuangan', 'Akuntan', 'Solo', 'Laki-Laki', '1994-12-05', '2019-09-01', '08:00:00 - 17:00:00', 'Solo', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(10, 'Andi Saputra', 'andi@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:22', '2026-11-06 08:51:39', 1, 'KRY001', '081211223344', 'Divisi IT', 'Backend Developer', 'Jakarta Selatan', 'Laki-Laki', '1996-08-10', '2021-04-01', '08:00:00 - 17:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(11, 'Budi Santoso', 'budi@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:22', '2026-11-02 15:47:23', 1, 'KRY002', '081233445566', 'Divisi Operasional', 'Field Officer', 'Tangerang', 'Laki-Laki', '1993-10-30', '2020-02-15', '08:00:00 - 17:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(12, 'Yogi Prasetyo', 'yogi@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:22', '2026-11-02 15:47:23', 1, 'K-008', '081244556677', 'Divisi Marketing', 'Content Creator', 'Malang', 'Laki-Laki', '2001-01-25', '2023-05-01', '09:00:00 - 18:00:00', 'Surabaya', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(13, 'Arifin Pratama', 'arifin@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:23', '2026-11-02 15:47:23', 1, 'K-009', '081255667788', 'Divisi IT', 'Quality Assurance', 'Bogor', 'Laki-Laki', '1997-06-14', '2022-07-01', '08:00:00 - 17:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(14, 'Bayu Nugroho', 'bayu@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-02 15:16:23', '2026-11-02 15:47:24', 1, 'K-010', '081266778899', 'Divisi Logistik', 'Inventory Specialist', 'Bekasi', 'Laki-Laki', '1995-03-19', '2021-10-10', '08:00:00 - 17:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
-(15, 'Siti Rahma', 'siti@example.com', NULL, '$2y$12$W4/.5uilGFhWoMKN85a9lefoHzMVQhshvr7aJHa8IdL.Xidcc2tuC', 'karyawan', NULL, '2026-11-03 06:05:25', '2026-11-03 06:05:25', 1, 'K-011', '081288990011', 'Divisi Desain', 'Graphic Designer', 'Jalan Malioboro No. 12, Yogyakarta', 'Perempuan', '1999-09-15', '2023-03-01', '09:00:00 - 18:00:00', 'Yogyakarta', NULL, 'assets/design/face-depan.png', 'assets/design/face-samping-kiri.png', 'assets/design/face-samping-kanan.png', 'assets/design/face-menunduk.png', 'assets/design/face-menengadah.png', NULL, '2026-11-03 06:05:25', 1);
+INSERT INTO `users` (`id`, `name`, `username`, `email`, `email_verified_at`, `password`, `role`, `remember_token`, `created_at`, `updated_at`, `is_active`, `employee_id`, `phone`, `division`, `position`, `address`, `gender`, `birth_date`, `joined_date`, `shift_time`, `branch`, `avatar`, `face_depan`, `face_samping_kiri`, `face_samping_kanan`, `face_menunduk`, `face_menengadah`, `face_embedding`, `face_enrolled_at`, `is_face_registered`) VALUES
+(1, 'Jane Cooper', 'admin', 'admin@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'admin', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'ADM-001', '081298765430', 'Manajemen', 'Administrator', 'Jl. Sudirman No. 45, Jakarta Pusat', 'Perempuan', '1995-04-12', '2020-06-25', '08:00:00 - 17:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
+(2, 'HRD LookIn', 'hrd', 'hrd@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'hrd', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'HR-001', '081122334455', 'Human Resources', 'HR Manager', 'Jakarta Selatan', 'Perempuan', '1992-05-14', '2021-01-10', '08:00:00 - 17:00:00', 'Jakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
+(3, 'Karyawan Demo', 'karyawan', 'karyawan@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-000', '081345678900', 'Divisi Operasional', 'Staff Operasional', 'Yogyakarta', 'Laki-Laki', '1999-01-15', '2023-01-10', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0),
+(4, 'Lintang', 'lintang', 'lintang@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-001', '081200000004', 'Divisi IT', 'Software Engineer', 'Yogyakarta', 'Perempuan', '1999-03-10', '2023-02-01', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-14 10:00:00', 1),
+(5, 'Azhara', 'azhara', 'azhara@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-002', '081200000005', 'Divisi Desain', 'UI/UX Designer', 'Yogyakarta', 'Perempuan', '2000-04-12', '2023-02-15', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-14 10:00:00', 1),
+(6, 'Ika', 'ika', 'ika@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-003', '081200000006', 'Divisi Keuangan', 'Akuntan', 'Sleman', 'Perempuan', '1998-06-20', '2022-08-01', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-14 10:00:00', 1),
+(7, 'Azzah', 'azzah', 'azzah@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-004', '081200000007', 'Divisi Marketing', 'Content Creator', 'Bantul', 'Perempuan', '2000-08-05', '2023-03-01', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-14 10:00:00', 1),
+(8, 'Fajar', 'fajar', 'fajar@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-005', '081200000008', 'Divisi IT', 'Backend Developer', 'Solo', 'Laki-Laki', '1998-05-18', '2022-05-10', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-14 10:00:00', 1),
+(9, 'Elang', 'elang', 'elang@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-006', '081200000009', 'Divisi Operasional', 'Staff Operasional', 'Semarang', 'Laki-Laki', '1999-07-15', '2022-06-15', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-14 10:00:00', 1),
+(10, 'Khanza', 'khanza', 'khanza@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-007', '081200000010', 'Divisi Desain', 'Graphic Designer', 'Yogyakarta', 'Perempuan', '2000-02-18', '2023-01-10', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-14 10:00:00', 1),
+(11, 'Faudan', 'faudan', 'faudan@lookin.com', NULL, '$2y$12$3vapxeMlHMxS3U0SrVUb1.WcF2ph7wW84z7WJT3ehpK0sk1cpTNSi', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 10:00:00', 1, 'K-008', '081200000011', 'Divisi Marketing', 'SEO Specialist', 'Yogyakarta', 'Laki-Laki', '1996-04-12', '2022-01-20', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-14 10:00:00', 1),
+(12, 'Nallenaya Ilham Putra', 'Nallenaya', 'nallepoetra2809@gmail.com', NULL, '$2y$12$bHWqFI0xvrkvrBeJdD.Tq.GwEwc8JGoqEV3Tgs0oY6djq4sytt7y6', 'karyawan', NULL, '2026-12-14 10:00:00', '2026-12-14 19:06:21', 1, 'K-671', '085727040574', 'Divisi IT', 'Karyawan', 'JL Randu Alas RT 04 RW 09', NULL, NULL, '2026-12-14', '08:00:00 - 17:00:00', 'Kantor Yogyakarta', NULL, 'faces/pQoD29IeXRk2RURLhOFWKcfJ6TUinuoz2u9r4GQ7.jpg', 'faces/Z78RQhrwPW8KyqhBQqdWRO7YoU6Uddgy28Jljexr.jpg', 'faces/p1Gdb7ZkwGkAZrM7Cenu6BEqoGxByhJhD1fSk3oA.jpg', 'faces/NYBdnwO6LJnVVmy39JtBYrn0Hw8CMy0NKO7oBUS1.jpg', 'faces/6jVX469DF9Q3ADB0beTboSTBUSpvB9Tastu07LeQ.jpg', NULL, '2026-12-14 19:06:21', 1);
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `presensis`
+-- Table structure for table `presensis` (histori dibersihkan)
 --
 
 DROP TABLE IF EXISTS `presensis`;
@@ -293,42 +291,10 @@ CREATE TABLE `presensis` (
   CONSTRAINT `presensis_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Dumping data for table `presensis`
---
-
-INSERT INTO `presensis` (`id`, `user_id`, `tanggal`, `jam_masuk`, `foto_masuk`, `similarity_masuk`, `jam_pulang`, `foto_pulang`, `similarity_pulang`, `status`, `jam_mulai_istirahat`, `jam_selesai_istirahat`, `total_istirahat_detik`, `device_info`, `created_at`, `updated_at`) VALUES
-(1, 3, '2026-11-02', '08:55:00', 'presensi/sample.jpg', 98.50, '18:05:00', 'presensi/sample.jpg', 97.80, 'selesai', '12:00:00', '13:00:00', 3600, 'Android Mobile / Chrome 120.0', '2026-11-02 01:55:00', '2026-11-02 11:05:00'),
-(2, 4, '2026-11-02', '07:58:00', 'presensi/sample.jpg', 96.20, '17:02:00', 'presensi/sample.jpg', 95.90, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-02 00:58:00', '2026-11-02 10:02:00'),
-(3, 5, '2026-11-02', '08:00:00', 'presensi/sample.jpg', 99.10, '17:00:00', 'presensi/sample.jpg', 98.40, 'selesai', NULL, NULL, 0, 'iOS Mobile', '2026-11-02 01:00:00', '2026-11-02 10:00:00'),
-(4, 6, '2026-11-02', '08:10:00', 'presensi/sample.jpg', 94.75, '17:15:00', 'presensi/sample.jpg', 96.00, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-02 01:10:00', '2026-11-02 10:15:00'),
-(5, 10, '2026-11-02', '08:02:00', 'presensi/sample.jpg', 97.40, '17:05:00', 'presensi/sample.jpg', 97.10, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-02 01:02:00', '2026-11-02 10:05:00'),
-(6, 12, '2026-11-02', '08:50:00', 'presensi/sample.jpg', 95.80, '18:00:00', 'presensi/sample.jpg', 96.50, 'selesai', NULL, NULL, 0, 'iOS Mobile', '2026-11-02 01:50:00', '2026-11-02 11:00:00'),
-(7, 13, '2026-11-02', '07:55:00', 'presensi/sample.jpg', 98.00, '17:00:00', 'presensi/sample.jpg', 98.20, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-02 00:55:00', '2026-11-02 10:00:00'),
-(8, 14, '2026-11-02', '08:05:00', 'presensi/sample.jpg', 96.90, '17:10:00', 'presensi/sample.jpg', 97.00, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-02 01:05:00', '2026-11-02 10:10:00'),
-(9, 3, '2026-11-03', '08:50:00', 'presensi/sample.jpg', 97.80, '18:10:00', 'presensi/sample.jpg', 98.10, 'selesai', '12:05:00', '13:00:00', 3300, 'Android Mobile / Chrome 120.0', '2026-11-03 01:50:00', '2026-11-03 11:10:00'),
-(10, 4, '2026-11-03', '08:00:00', 'presensi/sample.jpg', 96.00, '17:00:00', 'presensi/sample.jpg', 95.70, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-03 01:00:00', '2026-11-03 10:00:00'),
-(11, 10, '2026-11-03', '07:58:00', 'presensi/sample.jpg', 97.20, '17:00:00', 'presensi/sample.jpg', 96.80, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-03 00:58:00', '2026-11-03 10:00:00'),
-(12, 1, '2026-11-03', '08:00:00', NULL, NULL, '17:00:00', NULL, NULL, 'selesai', '12:00:00', '13:00:00', 3600, 'Web Browser', '2026-11-03 01:00:00', '2026-11-03 10:00:00'),
-(13, 3, '2026-11-06', '08:45:00', 'presensi/sample.jpg', 98.20, '18:00:00', 'presensi/sample.jpg', 97.90, 'selesai', '12:00:00', '13:00:00', 3600, 'Android Mobile / Chrome 120.0', '2026-11-06 01:45:00', '2026-11-06 11:00:00'),
-(14, 4, '2026-11-06', '08:00:00', 'presensi/sample.jpg', 96.50, '17:00:00', 'presensi/sample.jpg', 96.10, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-06 01:00:00', '2026-11-06 10:00:00'),
-(15, 5, '2026-11-06', '08:05:00', 'presensi/sample.jpg', 98.70, '17:10:00', 'presensi/sample.jpg', 98.30, 'selesai', NULL, NULL, 0, 'iOS Mobile', '2026-11-06 01:05:00', '2026-11-06 10:10:00'),
-(16, 10, '2026-11-06', '07:50:00', 'presensi/sample.jpg', 97.50, '17:00:00', 'presensi/sample.jpg', 97.30, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-06 00:50:00', '2026-11-06 10:00:00'),
-(17, 3, '2026-11-09', '08:52:00', 'presensi/sample.jpg', 98.90, '18:05:00', 'presensi/sample.jpg', 98.50, 'selesai', '12:00:00', '13:00:00', 3600, 'Android Mobile / Chrome 120.0', '2026-11-09 01:52:00', '2026-11-09 11:05:00'),
-(18, 4, '2026-11-09', '08:00:00', 'presensi/sample.jpg', 96.80, '17:00:00', 'presensi/sample.jpg', 96.40, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-09 01:00:00', '2026-11-09 10:00:00'),
-(19, 10, '2026-11-09', '07:55:00', 'presensi/sample.jpg', 97.60, '17:02:00', 'presensi/sample.jpg', 97.40, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-09 00:55:00', '2026-11-09 10:02:00'),
-(20, 3, '2026-11-13', '08:58:00', 'presensi/sample.jpg', 99.00, '18:02:00', 'presensi/sample.jpg', 98.80, 'selesai', '12:00:00', '13:00:00', 3600, 'Android Mobile / Chrome 120.0', '2026-11-13 01:58:00', '2026-11-13 11:02:00'),
-(21, 4, '2026-11-13', '08:00:00', 'presensi/sample.jpg', 96.70, '17:00:00', 'presensi/sample.jpg', 96.50, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-13 01:00:00', '2026-11-13 10:00:00'),
-(22, 10, '2026-11-13', '07:50:00', 'presensi/sample.jpg', 97.80, '17:00:00', 'presensi/sample.jpg', 97.50, 'selesai', NULL, NULL, 0, 'Android Mobile', '2026-11-13 00:50:00', '2026-11-13 10:00:00'),
-(23, 3, '2026-11-14', '08:50:00', 'presensi/sample.jpg', 98.60, NULL, NULL, NULL, 'bekerja', NULL, NULL, 0, 'Android Mobile / Chrome 120.0', '2026-11-14 01:50:00', '2026-11-14 01:50:00'),
-(24, 4, '2026-11-14', '08:00:00', 'presensi/sample.jpg', 96.30, NULL, NULL, NULL, 'bekerja', NULL, NULL, 0, 'Android Mobile', '2026-11-14 01:00:00', '2026-11-14 01:00:00'),
-(25, 5, '2026-11-14', '08:05:00', 'presensi/sample.jpg', 99.20, NULL, NULL, NULL, 'bekerja', NULL, NULL, 0, 'iOS Mobile', '2026-11-14 01:05:00', '2026-11-14 01:05:00'),
-(26, 10, '2026-11-14', '07:55:00', 'presensi/sample.jpg', 97.90, NULL, NULL, NULL, 'bekerja', NULL, NULL, 0, 'Android Mobile', '2026-11-14 00:55:00', '2026-11-14 00:55:00');
-
 -- --------------------------------------------------------
 
 --
--- Table structure for table `face_recognition_logs`
+-- Table structure for table `face_recognition_logs` (histori dibersihkan)
 --
 
 DROP TABLE IF EXISTS `face_recognition_logs`;
@@ -354,19 +320,10 @@ CREATE TABLE `face_recognition_logs` (
   CONSTRAINT `face_recognition_logs_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Dumping data for table `face_recognition_logs`
---
-
-INSERT INTO `face_recognition_logs` (`id`, `user_id`, `presensi_id`, `action_type`, `image_path`, `similarity_score`, `is_matched`, `confidence`, `face_landmarks`, `device_info`, `ip_address`, `created_at`, `updated_at`) VALUES
-(1, 3, 23, 'attendance', 'presensi/sample.jpg', 98.60, 1, 0.9860, '{\"box\": [120, 140, 280, 310], \"landmarks\": [[150, 180], [210, 180], [180, 220], [160, 260], [200, 260]]}', 'Android Mobile / Chrome 120.0', '192.168.1.105', '2026-11-14 01:50:00', '2026-11-14 01:50:00'),
-(2, 4, 24, 'attendance', 'presensi/sample.jpg', 96.30, 1, 0.9630, '{\"box\": [115, 135, 275, 305], \"landmarks\": [[148, 175], [208, 175], [178, 215], [158, 255], [198, 255]]}', 'Android Mobile', '192.168.1.110', '2026-11-14 01:00:00', '2026-11-14 01:00:00'),
-(3, 3, NULL, 'enrollment', 'faces/3/depan.jpg', 99.80, 1, 0.9980, '{\"box\": [100, 120, 300, 320], \"enrolled_poses\": [\"depan\", \"kiri\", \"kanan\", \"menunduk\", \"menengadah\"]}', 'Web Enrollment', '127.0.0.1', '2026-11-01 02:00:00', '2026-11-01 02:00:00');
-
 -- --------------------------------------------------------
 
 --
--- Table structure for table `employee_requests`
+-- Table structure for table `employee_requests` (histori dibersihkan)
 --
 
 DROP TABLE IF EXISTS `employee_requests`;
@@ -396,25 +353,10 @@ CREATE TABLE `employee_requests` (
   CONSTRAINT `employee_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Dumping data for table `employee_requests`
---
-
-INSERT INTO `employee_requests` (`id`, `user_id`, `type`, `start_date`, `end_date`, `start_time`, `end_time`, `reason`, `attachment`, `attachment_original_name`, `attachment_size`, `status`, `reviewed_by`, `reviewed_at`, `reviewer_note`, `created_at`, `updated_at`) VALUES
-(1, 3, 'cuti', '2026-11-20', '2026-11-22', NULL, NULL, 'Acara keluarga di luar kota', 'attachments/surat_permohonan_cuti.pdf', 'Surat_Permohonan_Cuti_Keluarga.pdf', 245760, 'approved', 2, '2026-11-10 03:00:00', 'Disetujui. Harap selesaikan serah terima tugas sebelum cuti.', '2026-11-09 02:15:00', '2026-11-10 03:00:00'),
-(2, 6, 'izin', '2026-11-16', '2026-11-16', NULL, NULL, 'Urusan administrasi kependudukan', 'attachments/surat_pengantar_kelurahan.pdf', 'Surat_Pengantar_Kelurahan.pdf', 183200, 'pending', NULL, NULL, NULL, '2026-11-12 04:30:00', '2026-11-12 04:30:00'),
-(3, 7, 'sakit', '2026-11-14', '2026-11-15', NULL, NULL, 'Demam dan flu bergejala, istirahat dokter', 'attachments/surat_dokter_sample.pdf', 'Surat_Keterangan_Dokter_Klinik_Medika.pdf', 312450, 'approved', 2, '2026-11-14 02:00:00', 'Lekas sembuh. Lampirkan surat dokter saat kembali masuk.', '2026-11-14 01:10:00', '2026-11-14 02:00:00'),
-(4, 3, 'lembur', '2026-11-13', '2026-11-13', '18:00:00', '21:00:00', 'Finalisasi revisi desain UI mobile app LookIn', NULL, NULL, NULL, 'approved', 2, '2026-11-13 10:00:00', 'Disetujui, koordinasi dengan tim mobile.', '2026-11-13 08:30:00', '2026-11-13 10:00:00'),
-(5, 8, 'cuti', '2026-11-25', '2026-11-27', NULL, NULL, 'Cuti tahunan keperluan pribadi', 'attachments/formulir_cuti_tahunan.pdf', 'Formulir_Cuti_Tahunan_2026.pdf', 154200, 'pending', NULL, NULL, NULL, '2026-11-14 03:15:00', '2026-11-14 03:15:00'),
-(6, 12, 'izin', '2026-11-10', '2026-11-10', NULL, NULL, 'Menghadiri wisuda adik kandung', 'attachments/undangan_wisuda.pdf', 'Undangan_Wisuda_Sarjana.pdf', 421090, 'rejected', 2, '2026-11-09 08:00:00', 'Mohon maaf, pada tanggal tersebut sedang ada event besar divisi.', '2026-11-08 05:20:00', '2026-11-09 08:00:00'),
-(7, 3, 'sakit', '2026-11-04', '2026-11-05', NULL, NULL, 'Flu dan demam tinggi', 'attachments/surat_sakit_puskesmas.pdf', 'Surat_Sakit_Puskesmas.pdf', 198000, 'approved', 2, '2026-11-04 02:00:00', 'Disetujui, istirahat cukup.', '2026-11-03 23:40:00', '2026-11-04 02:00:00'),
-(8, 3, 'cuti', '2026-11-14', '2026-11-16', NULL, NULL, 'iyaa', 'attachments/surat_dokter_sample.pdf', 'Surat_Keterangan_Dokter_sample.pdf', 256120, 'pending', NULL, NULL, NULL, '2026-11-14 04:55:00', '2026-11-14 04:55:00'),
-(9, 3, 'izin', '2026-11-14', '2026-11-16', NULL, NULL, 'cihuy', 'attachments/surat_izin_keperluan_mendesak.pdf', 'Surat_Izin_Keperluan_Mendesak.pdf', 189400, 'pending', NULL, NULL, NULL, '2026-11-14 04:34:00', '2026-11-14 04:34:00');
-
 -- --------------------------------------------------------
 
 --
--- Table structure for table `face_photos` (face_service)
+-- Table structure for table `face_photos` (face_service - disinkronkan dengan dataset/processed)
 --
 
 DROP TABLE IF EXISTS `face_photos`;
@@ -432,10 +374,82 @@ CREATE TABLE `face_photos` (
   UNIQUE KEY `uq_fp_path` (`image_path`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+INSERT INTO `face_photos` (`id`, `user_id`, `person_name`, `pose`, `image_path`, `quality_score`, `source`) VALUES
+(1, 4, 'Lintang', 'down', '4_Lintang/down_webcam_1796813752296.jpg', 0, 'dataset'),
+(2, 4, 'Lintang', 'down', '4_Lintang/down_webcam_1796818770075.jpg', 0, 'dataset'),
+(3, 4, 'Lintang', 'down', '4_Lintang/down_webcam_1796818809554.jpg', 0, 'dataset'),
+(4, 4, 'Lintang', 'front', '4_Lintang/front_webcam_1796813736989.jpg', 0, 'dataset'),
+(5, 4, 'Lintang', 'front', '4_Lintang/front_webcam_1796813761370.jpg', 0, 'dataset'),
+(6, 4, 'Lintang', 'front', '4_Lintang/front_webcam_1796818758844.jpg', 0, 'dataset'),
+(7, 4, 'Lintang', 'front', '4_Lintang/front_webcam_1796818788619.jpg', 0, 'dataset'),
+(8, 4, 'Lintang', 'left', '4_Lintang/left_webcam_1796813745904.jpg', 0, 'dataset'),
+(9, 4, 'Lintang', 'left', '4_Lintang/left_webcam_1796818762265.jpg', 0, 'dataset'),
+(10, 4, 'Lintang', 'left', '4_Lintang/left_webcam_1796818791114.jpg', 0, 'dataset'),
+(11, 4, 'Lintang', 'other', '4_Lintang/other_webcam_1796813757886.jpg', 0, 'dataset'),
+(12, 4, 'Lintang', 'other', '4_Lintang/other_webcam_1796818777057.jpg', 0, 'dataset'),
+(13, 4, 'Lintang', 'other', '4_Lintang/other_webcam_1796818819621.jpg', 0, 'dataset'),
+(14, 4, 'Lintang', 'right', '4_Lintang/right_webcam_1796813748891.jpg', 0, 'dataset'),
+(15, 4, 'Lintang', 'right', '4_Lintang/right_webcam_1796818765849.jpg', 0, 'dataset'),
+(16, 4, 'Lintang', 'right', '4_Lintang/right_webcam_1796818806710.jpg', 0, 'dataset'),
+(17, 4, 'Lintang', 'up', '4_Lintang/up_webcam_1796813755345.jpg', 0, 'dataset'),
+(18, 4, 'Lintang', 'up', '4_Lintang/up_webcam_1796818774425.jpg', 0, 'dataset'),
+(19, 4, 'Lintang', 'up', '4_Lintang/up_webcam_1796818812496.jpg', 0, 'dataset'),
+(20, 5, 'Azhara', 'down', '5_Azhara/down_webcam_1796814740808.jpg', 0, 'dataset'),
+(21, 5, 'Azhara', 'front', '5_Azhara/front_webcam_1796814687440.jpg', 0, 'dataset'),
+(22, 5, 'Azhara', 'left', '5_Azhara/left_webcam_1796814717974.jpg', 0, 'dataset'),
+(23, 5, 'Azhara', 'other', '5_Azhara/other_webcam_1796814762198.jpg', 0, 'dataset'),
+(24, 5, 'Azhara', 'right', '5_Azhara/right_webcam_1796814727502.jpg', 0, 'dataset'),
+(25, 5, 'Azhara', 'up', '5_Azhara/up_webcam_1796814744953.jpg', 0, 'dataset'),
+(32, 6, 'Ika', 'down', '6_Ika/down_webcam_1796814863453.jpg', 0, 'dataset'),
+(33, 6, 'Ika', 'down', '6_Ika/down_webcam_1796814885822.jpg', 0, 'dataset'),
+(34, 6, 'Ika', 'front', '6_Ika/front_webcam_1796814842408.jpg', 0, 'dataset'),
+(35, 6, 'Ika', 'front', '6_Ika/front_webcam_1796814875907.jpg', 0, 'dataset'),
+(36, 6, 'Ika', 'front', '6_Ika/front_webcam_1796814895088.jpg', 0, 'dataset'),
+(37, 6, 'Ika', 'left', '6_Ika/left_webcam_1796814849802.jpg', 0, 'dataset'),
+(38, 6, 'Ika', 'left', '6_Ika/left_webcam_1796814878878.jpg', 0, 'dataset'),
+(39, 6, 'Ika', 'other', '6_Ika/other_webcam_1796814873524.jpg', 0, 'dataset'),
+(40, 6, 'Ika', 'other', '6_Ika/other_webcam_1796814893143.jpg', 0, 'dataset'),
+(41, 6, 'Ika', 'right', '6_Ika/right_webcam_1796814852682.jpg', 0, 'dataset'),
+(42, 6, 'Ika', 'right', '6_Ika/right_webcam_1796814880849.jpg', 0, 'dataset'),
+(43, 6, 'Ika', 'up', '6_Ika/up_webcam_1796814870318.jpg', 0, 'dataset'),
+(44, 6, 'Ika', 'up', '6_Ika/up_webcam_1796814889680.jpg', 0, 'dataset'),
+(45, 7, 'Azzah', 'down', '7_Azzah/down_webcam_1796816696921.jpg', 0, 'dataset'),
+(46, 7, 'Azzah', 'front', '7_Azzah/front_webcam_1796816675785.jpg', 0, 'dataset'),
+(47, 7, 'Azzah', 'left', '7_Azzah/left_webcam_1796816684427.jpg', 0, 'dataset'),
+(48, 7, 'Azzah', 'other', '7_Azzah/other_webcam_1796816724060.jpg', 0, 'dataset'),
+(49, 7, 'Azzah', 'right', '7_Azzah/right_webcam_1796816689413.jpg', 0, 'dataset'),
+(50, 7, 'Azzah', 'up', '7_Azzah/up_webcam_1796816705999.jpg', 0, 'dataset'),
+(51, 8, 'Fajar', 'down', '8_Fajar/down_webcam_1796813947529.jpg', 0, 'dataset'),
+(52, 8, 'Fajar', 'front', '8_Fajar/front_webcam_1796813914067.jpg', 0, 'dataset'),
+(53, 8, 'Fajar', 'left', '8_Fajar/left_webcam_1796813923901.jpg', 0, 'dataset'),
+(54, 8, 'Fajar', 'other', '8_Fajar/other_webcam_1796813953901.jpg', 0, 'dataset'),
+(55, 8, 'Fajar', 'right', '8_Fajar/right_webcam_1796813935269.jpg', 0, 'dataset'),
+(56, 8, 'Fajar', 'up', '8_Fajar/up_webcam_1796813951944.jpg', 0, 'dataset'),
+(57, 9, 'Elang', 'other', '9_Elang/Screenshot 2026-12-09 185504.jpg', 0, 'dataset'),
+(58, 9, 'Elang', 'other', '9_Elang/Screenshot 2026-12-09 185510.jpg', 0, 'dataset'),
+(59, 9, 'Elang', 'other', '9_Elang/Screenshot 2026-12-09 185516.jpg', 0, 'dataset'),
+(60, 9, 'Elang', 'other', '9_Elang/Screenshot 2026-12-09 185522.jpg', 0, 'dataset'),
+(61, 9, 'Elang', 'other', '9_Elang/Screenshot 2026-12-09 185528.jpg', 0, 'dataset'),
+(62, 9, 'Elang', 'other', '9_Elang/Screenshot 2026-12-09 185533.jpg', 0, 'dataset'),
+(63, 10, 'Khanza', 'other', '10_Khanza/Screenshot 2026-12-09 185620.jpg', 0, 'dataset'),
+(64, 10, 'Khanza', 'other', '10_Khanza/Screenshot 2026-12-09 185629.jpg', 0, 'dataset'),
+(65, 10, 'Khanza', 'other', '10_Khanza/Screenshot 2026-12-09 185646.jpg', 0, 'dataset'),
+(66, 10, 'Khanza', 'other', '10_Khanza/Screenshot 2026-12-09 185652.jpg', 0, 'dataset'),
+(67, 10, 'Khanza', 'other', '10_Khanza/Screenshot 2026-12-09 185658.jpg', 0, 'dataset'),
+(68, 11, 'Faudan', 'other', '11_Faudan/Screenshot 2026-12-09 185751.jpg', 0, 'dataset'),
+(69, 11, 'Faudan', 'other', '11_Faudan/Screenshot 2026-12-09 185756.jpg', 0, 'dataset'),
+(70, 11, 'Faudan', 'other', '11_Faudan/Screenshot 2026-12-09 185807.jpg', 0, 'dataset'),
+(71, 11, 'Faudan', 'other', '11_Faudan/Screenshot 2026-12-09 185812.jpg', 0, 'dataset'),
+(72, 12, 'NallenayaIlhamPutra', 'front', '12_NallenayaIlhamPutra/front_api_1797249978308.jpg', 154.625, 'api'),
+(73, 12, 'NallenayaIlhamPutra', 'left', '12_NallenayaIlhamPutra/left_api_1797249978348.jpg', 268.432, 'api'),
+(74, 12, 'NallenayaIlhamPutra', 'right', '12_NallenayaIlhamPutra/right_api_1797249978379.jpg', 116.397, 'api'),
+(75, 12, 'NallenayaIlhamPutra', 'down', '12_NallenayaIlhamPutra/down_api_1797249978407.jpg', 211.212, 'api'),
+(76, 12, 'NallenayaIlhamPutra', 'up', '12_NallenayaIlhamPutra/up_api_1797249978433.jpg', 88.037, 'api');
+
 -- --------------------------------------------------------
 
 --
--- Table structure for table `face_models` (face_service)
+-- Table structure for table `face_models`
 --
 
 DROP TABLE IF EXISTS `face_models`;
@@ -455,7 +469,7 @@ CREATE TABLE `face_models` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `face_verification_logs` (face_service)
+-- Table structure for table `face_verification_logs` (histori dibersihkan)
 --
 
 DROP TABLE IF EXISTS `face_verification_logs`;

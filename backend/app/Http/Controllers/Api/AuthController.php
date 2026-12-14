@@ -12,13 +12,13 @@ class AuthController
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'username' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
 
         if (! Auth::validate($credentials)) {
             return response()->json([
-                'message' => 'Email atau password salah',
+                'message' => 'Username atau password salah',
             ], 401);
         }
 
@@ -44,7 +44,7 @@ class AuthController
             'message' => 'Login berhasil',
             'token' => $token,
             'role' => $user->role,
-            'user' => $user->only(['id', 'name', 'email', 'role']),
+            'user' => $user->only(['id', 'name', 'username', 'email', 'role']),
         ]);
     }
 

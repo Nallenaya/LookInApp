@@ -22,7 +22,8 @@ def match_score(query_emb, user_embs, top_k=3):
     if len(arr) == 0:
         return 0.0
     sims = np.sort(arr @ np.asarray(query_emb, dtype="float32"))[::-1]
-    k = min(top_k, len(sims))
+    effective_k = 2 if len(arr) <= 6 else top_k
+    k = min(effective_k, len(sims))
     return float(sims[:k].mean())
 
 

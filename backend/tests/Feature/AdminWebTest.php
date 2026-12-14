@@ -20,12 +20,12 @@ class AdminWebTest extends TestCase
         $this->get('/admin')->assertRedirect(route('admin.login'));
 
         $this->post('/admin/login', [
-            'email' => $employee->email,
+            'username' => $employee->username,
             'password' => 'password123',
-        ])->assertSessionHasErrors('email');
+        ])->assertSessionHasErrors('username');
 
         $this->post('/admin/login', [
-            'email' => $admin->email,
+            'username' => $admin->username,
             'password' => 'password123',
         ])->assertRedirect(route('admin.dashboard'));
 
