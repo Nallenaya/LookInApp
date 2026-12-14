@@ -1,3 +1,3 @@
 {
-    "python.terminal.useEnvFile": true
+    "cmake.ignoreCMakeListsMissing": true
 }
