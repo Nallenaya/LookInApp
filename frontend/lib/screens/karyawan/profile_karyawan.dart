@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/api_service.dart';
-import '../hrd/hrd_common_widgets.dart';
-import 'employee_avatar.dart';
-import 'camera_capture.dart';
-import 'kebijakan_privasi_karyawan.dart';
-import 'my_profile_karyawan.dart';
-import 'settings_karyawan.dart';
-import 'syarat_ketentuan_karyawan.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/camera/camera_capture.dart';
+import '../../widgets/common_widgets.dart';
+import '../../widgets/employee_avatar.dart';
+import '../shared/change_password_screen.dart';
+import '../shared/my_profile_screen.dart';
+import '../shared/privacy_policy_screen.dart';
+import '../shared/terms_screen.dart';
 
 class EmployeeProfilePanel extends StatefulWidget {
   const EmployeeProfilePanel({

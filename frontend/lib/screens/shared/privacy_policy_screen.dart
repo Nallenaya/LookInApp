@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'hrd_common_widgets.dart';
+import '../../theme/app_theme.dart';
 
-class KebijakanPrivasiHrdScreen extends StatelessWidget {
-  const KebijakanPrivasiHrdScreen({super.key});
+/// Shared Privacy Policy screen for both HRD and employee roles.
+class PrivacyPolicyScreen extends StatelessWidget {
+  const PrivacyPolicyScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -14,14 +15,18 @@ class KebijakanPrivasiHrdScreen extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.chevron_left, size: 30, color: HrdTheme.textDark),
+          icon: const Icon(
+            Icons.chevron_left,
+            size: 30,
+            color: AppTheme.textDark,
+          ),
           onPressed: () => Navigator.of(context).pop(),
         ),
         centerTitle: true,
         title: const Text(
           'Kebijakan Privasi',
           style: TextStyle(
-            color: HrdTheme.textDark,
+            color: AppTheme.textDark,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -53,7 +58,7 @@ class KebijakanPrivasiHrdScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: HrdTheme.primaryBlue,
+                color: AppTheme.primaryBlue,
               ),
             ),
             SizedBox(height: 12),
@@ -72,3 +77,5 @@ class KebijakanPrivasiHrdScreen extends StatelessWidget {
   }
 }
 
+typedef KebijakanPrivasiHrdScreen = PrivacyPolicyScreen;
+typedef KebijakanPrivasiKaryawanScreen = PrivacyPolicyScreen;

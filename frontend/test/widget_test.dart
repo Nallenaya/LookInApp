@@ -7,11 +7,11 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:frontend/providers/auth_provider.dart';
-import 'package:frontend/screens/employee_dashboard.dart';
-import 'package:frontend/screens/karyawan/attendance_camera_page.dart';
-import 'package:frontend/screens/hrd_dashboard.dart';
-import 'package:frontend/screens/login_screen.dart';
+import 'package:frontend/screens/auth/login_screen.dart';
+import 'package:frontend/screens/hrd/hrd_dashboard.dart';
+import 'package:frontend/screens/karyawan/employee_dashboard.dart';
 import 'package:frontend/services/api_service.dart';
+import 'package:frontend/widgets/camera/attendance_camera_page.dart';
 
 void main() {
   test('API base URL normalization removes trailing slashes', () {
@@ -383,7 +383,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump();
 
-    expect(find.text('LookIn'), findsOneWidget);
+    expect(find.bySemanticsLabel('LookIn'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
 
     await tester.tap(find.text('Riwayat'));

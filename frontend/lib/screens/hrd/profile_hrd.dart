@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/api_service.dart';
-import '../karyawan/camera_capture.dart';
-import 'hrd_common_widgets.dart';
-import 'kebijakan_privasi_hrd.dart';
-import 'my_profile_hrd.dart';
-import 'settings_hrd.dart';
-import 'syarat_ketentuan_hrd.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/camera/camera_capture.dart';
+import '../../widgets/common_widgets.dart';
+import '../shared/change_password_screen.dart';
+import '../shared/my_profile_screen.dart';
+import '../shared/privacy_policy_screen.dart';
+import '../shared/terms_screen.dart';
 
 class HrdProfilePanel extends StatefulWidget {
   const HrdProfilePanel({

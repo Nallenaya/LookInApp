@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/api_service.dart';
-import 'hrd_common_widgets.dart';
+import '../../theme/app_theme.dart';
 
 class DetailPengajuanScreen extends StatefulWidget {
   const DetailPengajuanScreen({

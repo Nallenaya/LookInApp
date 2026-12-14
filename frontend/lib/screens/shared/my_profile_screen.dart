@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/api_service.dart';
-import '../karyawan/camera_capture.dart';
-import 'hrd_common_widgets.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/camera/camera_capture.dart';
 
-class MyProfileHrdScreen extends StatefulWidget {
-  const MyProfileHrdScreen({
+/// Shared detailed profile view with Personal, Professional, and Documents tabs.
+class MyProfileScreen extends StatefulWidget {
+  const MyProfileScreen({
     super.key,
     required this.api,
     this.initialProfile,
@@ -16,10 +17,10 @@ class MyProfileHrdScreen extends StatefulWidget {
   final Map<String, dynamic>? initialProfile;
 
   @override
-  State<MyProfileHrdScreen> createState() => _MyProfileHrdScreenState();
+  State<MyProfileScreen> createState() => _MyProfileScreenState();
 }
 
-class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
+class _MyProfileScreenState extends State<MyProfileScreen> {
   int _selectedTab = 0; // 0: Personal, 1: Professional, 2: Documents
   Map<String, dynamic> _profile = {};
   bool _loading = false;
@@ -40,7 +41,7 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
       final profile = await widget.api.profile();
       if (mounted) setState(() => _profile = profile);
     } catch (_) {
-      // Fallback to initial
+      // Fallback to initial profile data when refresh fails
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -64,17 +65,23 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: HrdTheme.textDark,
+                  color: AppTheme.textDark,
                 ),
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(Icons.photo_library, color: HrdTheme.primaryBlue),
+                leading: const Icon(
+                  Icons.photo_library,
+                  color: AppTheme.primaryBlue,
+                ),
                 title: const Text('Galeri'),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
               ListTile(
-                leading: const Icon(Icons.camera_alt, color: HrdTheme.primaryBlue),
+                leading: const Icon(
+                  Icons.camera_alt,
+                  color: AppTheme.primaryBlue,
+                ),
                 title: const Text('Kamera'),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
@@ -138,14 +145,18 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.chevron_left, size: 30, color: HrdTheme.textDark),
+          icon: const Icon(
+            Icons.chevron_left,
+            size: 30,
+            color: AppTheme.textDark,
+          ),
           onPressed: () => Navigator.of(context).pop(),
         ),
         centerTitle: true,
         title: const Text(
           'My Profile',
           style: TextStyle(
-            color: HrdTheme.textDark,
+            color: AppTheme.textDark,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -154,12 +165,11 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
       body: SafeArea(
         child: _loading
             ? const Center(
-                child: CircularProgressIndicator(color: HrdTheme.primaryBlue),
+                child: CircularProgressIndicator(color: AppTheme.primaryBlue),
               )
             : Column(
                 children: [
                   const SizedBox(height: 8),
-                  // Avatar Header with Camera Icon
                   Center(
                     child: GestureDetector(
                       onTap: _uploadingAvatar ? null : _changeAvatar,
@@ -172,7 +182,7 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: HrdTheme.primaryBlue,
+                                color: AppTheme.primaryBlue,
                                 width: 2.5,
                               ),
                               boxShadow: [
@@ -191,12 +201,12 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
                                         height: 24,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2.5,
-                                          color: HrdTheme.primaryBlue,
+                                          color: AppTheme.primaryBlue,
                                         ),
                                       ),
                                     )
                                   : _buildAvatarImage(
-                                      _profile['name']?.toString() ?? 'H',
+                                      _profile['name']?.toString() ?? 'P',
                                     ),
                             ),
                           ),
@@ -209,7 +219,10 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFF0096AA),
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
                               ),
                               child: const Icon(
                                 Icons.camera_alt,
@@ -223,7 +236,6 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  // Segmented Tab Selector
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Container(
@@ -242,8 +254,6 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-
-                  // Tab Contents
                   Expanded(
                     child: IndexedStack(
                       index: _selectedTab,
@@ -270,7 +280,7 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? HrdTheme.primaryBlue : Colors.transparent,
+            color: isSelected ? AppTheme.primaryBlue : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
@@ -309,12 +319,14 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
     final designation = _profile['position']?.toString() ??
         _profile['designation']?.toString() ??
         'Lead UI/UX Designer';
-    final companyEmail = _profile['email']?.toString() ?? 'Papoi.gila123@gmail.com';
-    final employeeType = 'Permanent';
+    final companyEmail =
+        _profile['email']?.toString() ?? 'Papoi.gila123@gmail.com';
+    const employeeType = 'Permanent';
     final department = _profile['division']?.toString() ?? 'Design';
-    final reportingManager = 'Robert Fox';
-    final experience = '2 Year 5 Months';
-    final officeTime = _profile['shift_time']?.toString() ?? '10:00 am to 07:00 pm';
+    const reportingManager = 'Robert Fox';
+    const experience = '2 Year 5 Months';
+    final officeTime =
+        _profile['shift_time']?.toString() ?? '10:00 am to 07:00 pm';
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -332,7 +344,7 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
   }
 
   Widget _buildDocumentsTab() {
-    final documents = [
+    const documents = [
       'Offer Letter',
       'Appointment Letter',
       'Bond Agreement',
@@ -342,7 +354,7 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      children: documents.map((doc) => _documentCard(doc)).toList(),
+      children: documents.map(_documentCard).toList(),
     );
   }
 
@@ -365,7 +377,7 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: HrdTheme.textDark,
+              color: AppTheme.textDark,
             ),
           ),
           const SizedBox(height: 10),
@@ -396,7 +408,7 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
           const Icon(
             Icons.description_outlined,
             size: 22,
-            color: HrdTheme.textDark,
+            color: AppTheme.textDark,
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -405,7 +417,7 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: HrdTheme.textDark,
+                color: AppTheme.textDark,
               ),
             ),
           ),
@@ -461,9 +473,12 @@ class _MyProfileHrdScreenState extends State<MyProfileHrdScreen> {
         style: const TextStyle(
           fontSize: 32,
           fontWeight: FontWeight.w700,
-          color: HrdTheme.primaryBlue,
+          color: AppTheme.primaryBlue,
         ),
       ),
     );
   }
 }
+
+typedef MyProfileHrdScreen = MyProfileScreen;
+typedef MyProfileKaryawanScreen = MyProfileScreen;

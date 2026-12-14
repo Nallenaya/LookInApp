@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../services/api_service.dart';
-import '../hrd/hrd_common_widgets.dart';
+import '../services/api_service.dart';
+import '../theme/app_theme.dart';
 
 class EmployeeAvatarImage extends StatelessWidget {
   const EmployeeAvatarImage({
@@ -48,7 +48,7 @@ class EmployeeAvatarImage extends StatelessWidget {
         style: TextStyle(
           fontSize: size * 0.4,
           fontWeight: FontWeight.w700,
-          color: HrdTheme.primaryBlue,
+          color: AppTheme.primaryBlue,
         ),
       ),
     );

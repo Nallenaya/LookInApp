@@ -1,24 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/auth_provider.dart';
-import '../services/api_service.dart';
-import 'dashboard_components.dart';
-import 'hrd/home_hrd.dart';
-import 'hrd/hrd_common_widgets.dart';
-import 'hrd/laporan_hrd.dart';
-import 'hrd/persetujuan_hrd.dart';
-import 'hrd/profile_hrd.dart';
+import '../../providers/auth_provider.dart';
+import '../../services/api_service.dart';
+import '../../theme/app_theme.dart';
+import '../shared/edit_profile_panel.dart';
+import 'home_hrd.dart';
+import 'laporan_hrd.dart';
+import 'persetujuan_hrd.dart';
+import 'profile_hrd.dart';
 
-export 'hrd/home_hrd.dart';
-export 'hrd/laporan_hrd.dart';
-export 'hrd/persetujuan_hrd.dart';
-export 'hrd/profile_hrd.dart';
-export 'hrd/detail_pengajuan_screen.dart';
-export 'hrd/my_profile_hrd.dart';
-export 'hrd/settings_hrd.dart';
-export 'hrd/syarat_ketentuan_hrd.dart';
-export 'hrd/kebijakan_privasi_hrd.dart';
+export '../../theme/app_theme.dart';
+export '../../widgets/common_widgets.dart';
+export '../shared/change_password_screen.dart';
+export '../shared/my_profile_screen.dart';
+export '../shared/privacy_policy_screen.dart';
+export '../shared/terms_screen.dart';
+export 'detail_pengajuan_screen.dart';
+export 'home_hrd.dart';
+export 'laporan_hrd.dart';
+export 'persetujuan_hrd.dart';
+export 'profile_hrd.dart';
 
 class HrdDashboard extends StatefulWidget {
   const HrdDashboard({super.key, this.api});

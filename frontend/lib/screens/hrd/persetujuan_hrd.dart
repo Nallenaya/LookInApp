@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/common_widgets.dart';
 import 'detail_pengajuan_screen.dart';
-import 'hrd_common_widgets.dart';
 
 class HrdApprovalsPanel extends StatefulWidget {
   const HrdApprovalsPanel({

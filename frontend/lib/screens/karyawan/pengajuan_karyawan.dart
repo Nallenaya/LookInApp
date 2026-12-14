@@ -4,8 +4,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
-import 'employee_avatar.dart';
-import '../hrd/hrd_common_widgets.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/common_widgets.dart';
+import '../../widgets/employee_avatar.dart';
 
 class EmployeeRequestsPanel extends StatefulWidget {
   const EmployeeRequestsPanel({
@@ -243,30 +244,11 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           // Top LookIn Logo
-          Align(
+          const Align(
             alignment: Alignment.centerLeft,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Image.asset(
-                'assets/images/lookin_logo.png',
-                height: 24,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.fingerprint, color: HrdTheme.primaryBlue, size: 24),
-                    SizedBox(width: 4),
-                    Text(
-                      'LookIn',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: HrdTheme.textDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              padding: EdgeInsets.only(bottom: 12),
+              child: LookInLogo(),
             ),
           ),
 

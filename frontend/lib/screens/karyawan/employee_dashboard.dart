@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/auth_provider.dart';
-import '../services/api_service.dart';
-import 'dashboard_components.dart';
-import 'hrd/hrd_common_widgets.dart';
-import 'karyawan/home_karyawan.dart';
-import 'karyawan/pengajuan_karyawan.dart';
-import 'karyawan/profile_karyawan.dart';
-import 'karyawan/riwayat_karyawan.dart';
+import '../../providers/auth_provider.dart';
+import '../../services/api_service.dart';
+import '../../theme/app_theme.dart';
+import '../shared/edit_profile_panel.dart';
+import 'home_karyawan.dart';
+import 'pengajuan_karyawan.dart';
+import 'profile_karyawan.dart';
+import 'riwayat_karyawan.dart';
 
-export 'karyawan/home_karyawan.dart';
-export 'karyawan/riwayat_karyawan.dart';
-export 'karyawan/pengajuan_karyawan.dart';
-export 'karyawan/profile_karyawan.dart';
-export 'karyawan/my_profile_karyawan.dart';
-export 'karyawan/settings_karyawan.dart';
-export 'karyawan/syarat_ketentuan_karyawan.dart';
-export 'karyawan/kebijakan_privasi_karyawan.dart';
+export '../../theme/app_theme.dart';
+export '../../widgets/common_widgets.dart';
+export '../shared/change_password_screen.dart';
+export '../shared/my_profile_screen.dart';
+export '../shared/privacy_policy_screen.dart';
+export '../shared/terms_screen.dart';
+export 'home_karyawan.dart';
+export 'pengajuan_karyawan.dart';
+export 'profile_karyawan.dart';
+export 'riwayat_karyawan.dart';
 
 class EmployeeDashboard extends StatefulWidget {
   const EmployeeDashboard({super.key, this.api});

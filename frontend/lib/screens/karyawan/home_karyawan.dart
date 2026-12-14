@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/api_service.dart';
-import 'attendance_camera_capture.dart';
-import 'employee_avatar.dart';
-import '../hrd/hrd_common_widgets.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/camera/attendance_camera_capture.dart';
+import '../../widgets/common_widgets.dart';
+import '../../widgets/employee_avatar.dart';
 
 class EmployeeHomePanel extends StatefulWidget {
   const EmployeeHomePanel({
@@ -173,26 +174,11 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           // Top LookIn Logo
-          Align(
+          const Align(
             alignment: Alignment.centerLeft,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Image.asset(
-                    'assets/images/lookin_logo.png',
-                    height: 24,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Icon(
-                      Icons.fingerprint,
-                      color: HrdTheme.primaryBlue,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ),
+              padding: EdgeInsets.only(bottom: 12),
+              child: LookInLogo(),
             ),
           ),
 

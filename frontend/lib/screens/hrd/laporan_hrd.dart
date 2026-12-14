@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
-import 'hrd_common_widgets.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/common_widgets.dart';
 
 class HrdReportPanel extends StatefulWidget {
   const HrdReportPanel({

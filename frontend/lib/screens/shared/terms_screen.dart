@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../hrd/hrd_common_widgets.dart';
+import '../../theme/app_theme.dart';
 
-class SyaratKetentuanKaryawanScreen extends StatelessWidget {
-  const SyaratKetentuanKaryawanScreen({super.key});
+/// Shared Terms & Conditions screen for both HRD and employee roles.
+class TermsScreen extends StatelessWidget {
+  const TermsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -14,14 +15,18 @@ class SyaratKetentuanKaryawanScreen extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.chevron_left, size: 30, color: HrdTheme.textDark),
+          icon: const Icon(
+            Icons.chevron_left,
+            size: 30,
+            color: AppTheme.textDark,
+          ),
           onPressed: () => Navigator.of(context).pop(),
         ),
         centerTitle: true,
         title: const Text(
           'Syarat & Ketentuan',
           style: TextStyle(
-            color: HrdTheme.textDark,
+            color: AppTheme.textDark,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -53,7 +58,7 @@ class SyaratKetentuanKaryawanScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: HrdTheme.primaryBlue,
+                color: AppTheme.primaryBlue,
               ),
             ),
             SizedBox(height: 12),
@@ -72,3 +77,5 @@ class SyaratKetentuanKaryawanScreen extends StatelessWidget {
   }
 }
 
+typedef SyaratKetentuanHrdScreen = TermsScreen;
+typedef SyaratKetentuanKaryawanScreen = TermsScreen;
