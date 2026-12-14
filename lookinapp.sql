@@ -139,7 +139,8 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (13, '2026_11_14_110000_add_attachment_to_employee_requests_table', 1),
 (14, '2026_11_14_120000_add_face_recognition_and_attachment_meta', 1),
 (15, '2026_12_14_000000_create_face_service_tables', 1),
-(16, '2026_12_14_120000_add_username_to_users_table', 1);
+(16, '2026_12_14_120000_add_username_to_users_table', 1),
+(17, '2026_12_14_150000_normalize_database_relations', 1);
 
 -- --------------------------------------------------------
 
@@ -195,7 +196,8 @@ CREATE TABLE `sessions` (
   `last_activity` int NOT NULL,
   PRIMARY KEY (`id`),
   KEY `sessions_user_id_index` (`user_id`),
-  KEY `sessions_last_activity_index` (`last_activity`)
+  KEY `sessions_last_activity_index` (`last_activity`),
+  CONSTRAINT `sessions_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -371,7 +373,8 @@ CREATE TABLE `face_photos` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_fp_user` (`user_id`),
-  UNIQUE KEY `uq_fp_path` (`image_path`)
+  UNIQUE KEY `uq_fp_path` (`image_path`),
+  CONSTRAINT `face_photos_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `face_photos` (`id`, `user_id`, `person_name`, `pose`, `image_path`, `quality_score`, `source`) VALUES
@@ -466,6 +469,66 @@ CREATE TABLE `face_models` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+INSERT INTO `face_models` (`id`, `model_version`, `arch`, `num_classes`, `label_map`, `val_acc`, `test_acc`, `threshold`, `created_at`) VALUES
+(1, 'deepface-facenet512-6d17f13847', 'Facenet512', 9, '{"4":"Lintang","5":"Azhara","6":"Ika","7":"Azzah","8":"Fajar","9":"Elang","10":"Khanza","11":"Faudan","12":"NallenayaIlhamPutra"}', 0.9506, 0.9506, 0.65, '2026-12-14 10:00:00');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `face_model_user` (Relasi N-to-N: face_models <-> users)
+--
+
+DROP TABLE IF EXISTS `face_model_user`;
+CREATE TABLE `face_model_user` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `face_model_id` bigint UNSIGNED NOT NULL,
+  `user_id` bigint UNSIGNED NOT NULL,
+  `label_index` int DEFAULT NULL,
+  `photo_count` int UNSIGNED NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_face_model_user` (`face_model_id`,`user_id`),
+  KEY `idx_fmu_user` (`user_id`),
+  CONSTRAINT `face_model_user_face_model_id_foreign` FOREIGN KEY (`face_model_id`) REFERENCES `face_models` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `face_model_user_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `face_model_user` (`id`, `face_model_id`, `user_id`, `label_index`, `photo_count`, `created_at`, `updated_at`) VALUES
+(1, 1, 4, 0, 19, '2026-12-14 10:00:00', '2026-12-14 10:00:00'),
+(2, 1, 5, 1, 6, '2026-12-14 10:00:00', '2026-12-14 10:00:00'),
+(3, 1, 6, 2, 13, '2026-12-14 10:00:00', '2026-12-14 10:00:00'),
+(4, 1, 7, 3, 6, '2026-12-14 10:00:00', '2026-12-14 10:00:00'),
+(5, 1, 8, 4, 6, '2026-12-14 10:00:00', '2026-12-14 10:00:00'),
+(6, 1, 9, 5, 6, '2026-12-14 10:00:00', '2026-12-14 10:00:00'),
+(7, 1, 10, 6, 5, '2026-12-14 10:00:00', '2026-12-14 10:00:00'),
+(8, 1, 11, 7, 4, '2026-12-14 10:00:00', '2026-12-14 10:00:00'),
+(9, 1, 12, 8, 5, '2026-12-14 10:00:00', '2026-12-14 10:00:00');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `face_model_photo` (Relasi N-to-N: face_models <-> face_photos)
+--
+
+DROP TABLE IF EXISTS `face_model_photo`;
+CREATE TABLE `face_model_photo` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `face_model_id` bigint UNSIGNED NOT NULL,
+  `face_photo_id` bigint UNSIGNED NOT NULL,
+  `split` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'gallery',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_face_model_photo` (`face_model_id`,`face_photo_id`),
+  KEY `idx_fmp_photo` (`face_photo_id`),
+  CONSTRAINT `face_model_photo_face_model_id_foreign` FOREIGN KEY (`face_model_id`) REFERENCES `face_models` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `face_model_photo_face_photo_id_foreign` FOREIGN KEY (`face_photo_id`) REFERENCES `face_photos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `face_model_photo` (`face_model_id`, `face_photo_id`, `split`, `created_at`, `updated_at`)
+SELECT 1, `id`, 'gallery', '2026-12-14 10:00:00', '2026-12-14 10:00:00' FROM `face_photos` ORDER BY `id`;
+
 -- --------------------------------------------------------
 
 --
@@ -485,7 +548,10 @@ CREATE TABLE `face_verification_logs` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_fvl_user` (`user_id`),
-  KEY `idx_fvl_time` (`created_at`)
+  KEY `idx_fvl_predicted_user` (`predicted_user_id`),
+  KEY `idx_fvl_time` (`created_at`),
+  CONSTRAINT `face_verification_logs_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `face_verification_logs_predicted_user_id_foreign` FOREIGN KEY (`predicted_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------

@@ -11,7 +11,7 @@ class EmployeeRequestController
 {
     public function index(Request $request)
     {
-        $query = EmployeeRequest::query()->with('user:id,name,email')->latest();
+        $query = EmployeeRequest::query()->with('user:id,name,email,avatar,division,position')->latest();
 
         if ($request->user()->role === 'hrd') {
             $query->whereHas('user', fn ($userQuery) => $userQuery->where('role', 'karyawan'));
@@ -108,7 +108,7 @@ class EmployeeRequestController
 
         return response()->json([
             'message' => 'Keputusan pengajuan tersimpan.',
-            'data' => $employeeRequest->fresh()->load('user:id,name,email'),
+            'data' => $employeeRequest->fresh()->load('user:id,name,email,avatar,division,position'),
         ]);
     }
 

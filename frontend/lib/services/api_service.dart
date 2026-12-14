@@ -184,6 +184,18 @@ class ApiService {
     return '$baseWithoutApi/storage/$cleanPath';
   }
 
+  Future<Uint8List> downloadBytes(String url) async {
+    final response = await _dio.get<List<int>>(
+      url,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final data = response.data;
+    if (data == null || data.isEmpty) {
+      throw StateError('Berkas kosong atau gagal diunduh.');
+    }
+    return Uint8List.fromList(data);
+  }
+
   Future<List<Map<String, dynamic>>> attendance(String month) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/attendance',

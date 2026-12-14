@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -445,6 +447,8 @@ void main() {
     expect(find.text('Wajah Depan'), findsOneWidget);
     expect(find.text('Ambil Foto dengan Kamera'), findsOneWidget);
   });
+
+  _registerPdfPreviewTest();
 }
 
 class _EmployeeDashboardApiStub extends ApiService {
@@ -640,4 +644,58 @@ class _AttendanceApiStub extends ApiService {
           : 'Check Out berhasil',
     };
   }
+}
+
+class _PdfStubApi extends ApiService {
+  int downloadCount = 0;
+
+  @override
+  Future<Uint8List> downloadBytes(String url) async {
+    downloadCount++;
+    return Uint8List.fromList(
+      ascii.encode('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
+    );
+  }
+}
+
+void _registerPdfPreviewTest() {
+  testWidgets(
+    'DetailPengajuanScreen displays inline PDF preview and opens viewer on Lihat',
+    (WidgetTester tester) async {
+      final api = _PdfStubApi();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DetailPengajuanScreen(
+            api: api,
+            item: {
+              'id': 1,
+              'type': 'sakit',
+              'start_date': '2026-12-14',
+              'end_date': '2026-12-15',
+              'reason': 'Demam tinggi',
+              'attachment': 'attachments/surat_dokter.pdf',
+              'attachment_original_name': 'surat_dokter.pdf',
+              'user': {
+                'name': 'Nallenaya',
+                'division': 'Divisi IT',
+                'avatar_url': '',
+              },
+            },
+            onDecide: (_, _) async {},
+          ),
+        ),
+      );
+
+      await tester.pump();
+      expect(find.text('Preview PDF'), findsOneWidget);
+      expect(find.byType(PdfPreview), findsOneWidget);
+      expect(api.downloadCount, 1);
+
+      await tester.ensureVisible(find.text('Lihat'));
+      await tester.tap(find.text('Lihat'));
+      await tester.pump();
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('surat_dokter.pdf'), findsWidgets);
+    },
+  );
 }

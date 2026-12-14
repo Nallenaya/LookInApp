@@ -17,11 +17,13 @@ class HrdProfilePanel extends StatefulWidget {
     required this.api,
     required this.onEdit,
     required this.onLogout,
+    this.onProfileChanged,
   });
 
   final ApiService api;
   final VoidCallback onEdit;
   final VoidCallback onLogout;
+  final VoidCallback? onProfileChanged;
 
   @override
   State<HrdProfilePanel> createState() => _HrdProfilePanelState();
@@ -115,6 +117,7 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
         _profile['avatar_url'] = result['avatar_url'] ??
             widget.api.resolveStorageUrl(result['avatar']?.toString());
       });
+      widget.onProfileChanged?.call();
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Foto profil berhasil diperbarui!')),
@@ -141,7 +144,10 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
           initialProfile: _profile,
         ),
       ),
-    ).then((_) => _load());
+    ).then((_) async {
+      await _load();
+      widget.onProfileChanged?.call();
+    });
   }
 
   void _navigateToSettings() {
@@ -152,7 +158,10 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
           profile: _profile,
         ),
       ),
-    ).then((_) => _load());
+    ).then((_) async {
+      await _load();
+      widget.onProfileChanged?.call();
+    });
   }
 
   void _navigateToTerms() {

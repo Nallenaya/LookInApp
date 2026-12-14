@@ -113,6 +113,15 @@
         align-items: center;
         justify-content: center;
         color: #FFFFFF;
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .avatar-icon-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
     }
 
     .karyawan-name {
@@ -197,7 +206,11 @@
             <div class="karyawan-row {{ $idx % 2 == 0 ? 'bg-blue' : 'bg-white' }}">
                 <div class="karyawan-left">
                     <div class="avatar-icon-box">
-                        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        @if ($emp->avatar_url)
+                            <img src="{{ $emp->avatar_url }}" alt="{{ $emp->name }}">
+                        @else
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        @endif
                     </div>
                     <span class="karyawan-name">{{ $emp->name }}</span>
                 </div>

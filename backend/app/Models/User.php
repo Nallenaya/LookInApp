@@ -7,6 +7,8 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -124,13 +126,35 @@ class User extends Authenticatable
         ];
     }
 
-    public function presensis()
+    public function presensis(): HasMany
     {
         return $this->hasMany(Presensi::class);
     }
 
-    public function employeeRequests()
+    public function employeeRequests(): HasMany
     {
         return $this->hasMany(EmployeeRequest::class);
+    }
+
+    public function facePhotos(): HasMany
+    {
+        return $this->hasMany(FacePhoto::class);
+    }
+
+    public function faceRecognitionLogs(): HasMany
+    {
+        return $this->hasMany(FaceRecognitionLog::class);
+    }
+
+    public function faceVerificationLogs(): HasMany
+    {
+        return $this->hasMany(FaceVerificationLog::class);
+    }
+
+    public function faceModels(): BelongsToMany
+    {
+        return $this->belongsToMany(FaceModel::class, 'face_model_user')
+            ->withPivot(['label_index', 'photo_count'])
+            ->withTimestamps();
     }
 }

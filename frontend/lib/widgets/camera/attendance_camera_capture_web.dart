@@ -114,7 +114,9 @@ class _WebAttendanceCameraPageState<T>
       ..playsInline = true
       ..style.width = '100%'
       ..style.height = '100%'
+      ..style.display = 'block'
       ..style.objectFit = 'cover'
+      ..style.objectPosition = 'center'
       ..style.backgroundColor = '#111827';
     _viewType = 'attendance-camera-${identityHashCode(this)}';
     ui_web.platformViewRegistry.registerViewFactory(

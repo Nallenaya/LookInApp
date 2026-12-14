@@ -1,8 +1,13 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/employee_avatar.dart';
 
 /// Mengambil nama berkas lampiran untuk ditampilkan ke HRD, memprioritaskan
 /// `attachment_original_name` agar tidak menampilkan nama hash storage.
@@ -60,6 +65,40 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
     }
   }
 
+  Future<Uint8List> _loadPdfBytes(String url) async {
+    final api = widget.api;
+    if (api != null) {
+      return api.downloadBytes(url);
+    }
+    final response = await Dio().get<List<int>>(
+      url,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final data = response.data;
+    if (data == null || data.isEmpty) {
+      throw StateError('Berkas PDF kosong atau tidak ditemukan.');
+    }
+    return Uint8List.fromList(data);
+  }
+
+  bool _isImageAttachment(String url, String fileName) {
+    final lowerName = fileName.toLowerCase();
+    final lowerUrl = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
+    return [lowerName, lowerUrl].any(
+      (target) =>
+          target.endsWith('.jpg') ||
+          target.endsWith('.jpeg') ||
+          target.endsWith('.png') ||
+          target.endsWith('.webp'),
+    );
+  }
+
+  bool _isPdfAttachment(String url, String fileName) {
+    final lowerName = fileName.toLowerCase();
+    final lowerUrl = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
+    return [lowerName, lowerUrl].any((target) => target.endsWith('.pdf'));
+  }
+
   Future<void> _openDocument(String? url, String fileName) async {
     if (url == null || url.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -68,17 +107,7 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
       return;
     }
 
-    final lowerName = fileName.toLowerCase();
-    final lowerUrl = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
-    final isImage = [lowerName, lowerUrl].any(
-      (target) =>
-          target.endsWith('.jpg') ||
-          target.endsWith('.jpeg') ||
-          target.endsWith('.png') ||
-          target.endsWith('.webp'),
-    );
-
-    if (isImage) {
+    if (_isImageAttachment(url, fileName)) {
       showDialog(
         context: context,
         builder: (ctx) => Dialog(
@@ -156,6 +185,18 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
       return;
     }
 
+    if (_isPdfAttachment(url, fileName)) {
+      showDialog(
+        context: context,
+        builder: (ctx) => _PdfViewerDialog(
+          fileName: fileName,
+          loadBytes: () => _loadPdfBytes(url),
+          onOpenExternal: () => _launchExternal(url),
+        ),
+      );
+      return;
+    }
+
     await _launchExternal(url);
   }
 
@@ -206,6 +247,11 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
         ? user['division']?.toString() ??
             (item['division']?.toString() ?? 'Desain')
         : 'Desain';
+    final userAvatar = user is Map
+        ? widget.api?.resolveStorageUrl(
+            user['avatar_url']?.toString() ?? user['avatar']?.toString(),
+          )
+        : null;
     final type = item['type']?.toString() ?? '';
     final start = _approvalDate(item['start_date']);
     final end = _approvalDate(item['end_date']);
@@ -271,17 +317,10 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                     padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
-                        CircleAvatar(
+                        UserAvatarBadge(
+                          name: name,
+                          avatarUrl: userAvatar,
                           radius: 26,
-                          backgroundColor: const Color(0xFFDCE8FF),
-                          child: Text(
-                            name.isEmpty ? '?' : name[0].toUpperCase(),
-                            style: const TextStyle(
-                              color: HrdTheme.primaryBlue,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -421,6 +460,33 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                             ],
                           ),
                         ),
+                        if (hasAttachment &&
+                            _isPdfAttachment(fullUrl, documentName)) ...[
+                          const SizedBox(height: 12),
+                          _InlinePdfPreviewCard(
+                            loadBytes: () => _loadPdfBytes(fullUrl),
+                            onExpand: () =>
+                                _openDocument(fullUrl, documentName),
+                            onOpenExternal: () => _launchExternal(fullUrl),
+                          ),
+                        ] else if (hasAttachment &&
+                            _isImageAttachment(fullUrl, documentName)) ...[
+                          const SizedBox(height: 12),
+                          GestureDetector(
+                            onTap: () => _openDocument(fullUrl, documentName),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                fullUrl,
+                                height: 180,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -634,6 +700,269 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
       'Des',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+}
+
+class _InlinePdfPreviewCard extends StatefulWidget {
+  const _InlinePdfPreviewCard({
+    required this.loadBytes,
+    required this.onExpand,
+    required this.onOpenExternal,
+  });
+
+  final Future<Uint8List> Function() loadBytes;
+  final VoidCallback onExpand;
+  final VoidCallback onOpenExternal;
+
+  @override
+  State<_InlinePdfPreviewCard> createState() => _InlinePdfPreviewCardState();
+}
+
+class _InlinePdfPreviewCardState extends State<_InlinePdfPreviewCard> {
+  late Future<Uint8List> _bytesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytesFuture = widget.loadBytes();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF1F5F9),
+              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  size: 16,
+                  color: Color(0xFFD32F2F),
+                ),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'Preview PDF',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: HrdTheme.textDark,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: widget.onExpand,
+                  icon: const Icon(Icons.fullscreen, size: 16),
+                  label: const Text('Perbesar'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 320,
+            child: FutureBuilder<Uint8List>(
+              future: _bytesFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      color: HrdTheme.primaryBlue,
+                    ),
+                  );
+                }
+                if (snapshot.hasError || !snapshot.hasData) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Preview PDF tidak dapat dimuat.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: HrdTheme.textGrey,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              OutlinedButton(
+                                onPressed: () => setState(
+                                  () => _bytesFuture = widget.loadBytes(),
+                                ),
+                                child: const Text('Muat Ulang'),
+                              ),
+                              TextButton.icon(
+                                onPressed: widget.onOpenExternal,
+                                icon: const Icon(Icons.open_in_new, size: 15),
+                                label: const Text('Buka Eksternal'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final bytes = snapshot.data!;
+                return PdfPreview(
+                  build: (_) async => bytes,
+                  useActions: false,
+                  allowPrinting: false,
+                  allowSharing: false,
+                  canChangePageFormat: false,
+                  canChangeOrientation: false,
+                  canDebug: false,
+                  pdfPreviewPageDecoration: const BoxDecoration(
+                    color: Colors.white,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PdfViewerDialog extends StatefulWidget {
+  const _PdfViewerDialog({
+    required this.fileName,
+    required this.loadBytes,
+    required this.onOpenExternal,
+  });
+
+  final String fileName;
+  final Future<Uint8List> Function() loadBytes;
+  final VoidCallback onOpenExternal;
+
+  @override
+  State<_PdfViewerDialog> createState() => _PdfViewerDialogState();
+}
+
+class _PdfViewerDialogState extends State<_PdfViewerDialog> {
+  late Future<Uint8List> _bytesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytesFuture = widget.loadBytes();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: screen.width,
+        height: screen.height * 0.82,
+        child: Column(
+          children: [
+            AppBar(
+              title: Text(
+                widget.fileName,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: HrdTheme.textDark,
+                ),
+              ),
+              backgroundColor: Colors.white,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              automaticallyImplyLeading: false,
+              actions: [
+                IconButton(
+                  tooltip: 'Buka di Browser',
+                  icon: const Icon(Icons.open_in_new, color: HrdTheme.primaryBlue),
+                  onPressed: widget.onOpenExternal,
+                ),
+                IconButton(
+                  tooltip: 'Tutup',
+                  icon: const Icon(Icons.close, color: HrdTheme.textDark),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: FutureBuilder<Uint8List>(
+                future: _bytesFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: HrdTheme.primaryBlue,
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError || !snapshot.hasData) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Gagal memuat dokumen PDF.',
+                              style: TextStyle(fontSize: 14),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: widget.onOpenExternal,
+                              icon: const Icon(Icons.open_in_new, size: 16),
+                              label: const Text('Buka di Browser'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  final bytes = snapshot.data!;
+                  return PdfPreview(
+                    build: (_) async => bytes,
+                    useActions: false,
+                    allowPrinting: false,
+                    allowSharing: true,
+                    canChangePageFormat: false,
+                    canChangeOrientation: false,
+                    canDebug: false,
+                    pdfPreviewPageDecoration: const BoxDecoration(
+                      color: Colors.white,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

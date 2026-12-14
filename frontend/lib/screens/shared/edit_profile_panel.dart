@@ -4,9 +4,14 @@ import '../../services/api_service.dart';
 
 /// Shared profile edit form panel used when editing HRD or employee profile info.
 class EditProfilePanel extends StatefulWidget {
-  const EditProfilePanel({super.key, required this.api});
+  const EditProfilePanel({
+    super.key,
+    required this.api,
+    this.onSaved,
+  });
 
   final ApiService api;
+  final VoidCallback? onSaved;
 
   @override
   State<EditProfilePanel> createState() => _EditProfilePanelState();
@@ -16,6 +21,8 @@ class _EditProfilePanelState extends State<EditProfilePanel> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _address = TextEditingController();
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
   String _role = '';
@@ -32,6 +39,8 @@ class _EditProfilePanelState extends State<EditProfilePanel> {
   void dispose() {
     _name.dispose();
     _email.dispose();
+    _phone.dispose();
+    _address.dispose();
     _password.dispose();
     _confirmation.dispose();
     super.dispose();
@@ -43,6 +52,8 @@ class _EditProfilePanelState extends State<EditProfilePanel> {
       if (!mounted) return;
       _name.text = profile['name']?.toString() ?? '';
       _email.text = profile['email']?.toString() ?? '';
+      _phone.text = profile['phone']?.toString() ?? '';
+      _address.text = profile['address']?.toString() ?? '';
       _role = profile['role']?.toString() ?? '';
     } catch (error) {
       if (mounted) _message(ApiService.errorMessage(error), isError: true);
@@ -58,6 +69,8 @@ class _EditProfilePanelState extends State<EditProfilePanel> {
       final result = await widget.api.updateProfile({
         'name': _name.text.trim(),
         'email': _email.text.trim(),
+        'phone': _phone.text.trim(),
+        'address': _address.text.trim(),
         if (_password.text.isNotEmpty) ...{
           'password': _password.text,
           'password_confirmation': _confirmation.text,
@@ -66,6 +79,7 @@ class _EditProfilePanelState extends State<EditProfilePanel> {
       if (!mounted) return;
       _password.clear();
       _confirmation.clear();
+      widget.onSaved?.call();
       _message(result['message']?.toString() ?? 'Profil diperbarui.');
     } catch (error) {
       if (mounted) _message(ApiService.errorMessage(error), isError: true);
@@ -114,6 +128,18 @@ class _EditProfilePanelState extends State<EditProfilePanel> {
                     validator: (value) => value == null || !value.contains('@')
                         ? 'Masukkan email yang valid.'
                         : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Nomor Telepon'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _address,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'Alamat'),
                   ),
                   const SizedBox(height: 12),
                   InputDecorator(

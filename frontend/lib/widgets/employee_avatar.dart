@@ -54,3 +54,50 @@ class EmployeeAvatarImage extends StatelessWidget {
     );
   }
 }
+
+class UserAvatarBadge extends StatelessWidget {
+  const UserAvatarBadge({
+    super.key,
+    required this.name,
+    this.avatarUrl,
+    this.radius = 20,
+  });
+
+  final String name;
+  final String? avatarUrl;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = radius * 2;
+    final cleanUrl = avatarUrl?.trim();
+    if (cleanUrl == null || cleanUrl.isEmpty) {
+      return _fallback(size);
+    }
+
+    return ClipOval(
+      child: Image.network(
+        cleanUrl,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallback(size),
+      ),
+    );
+  }
+
+  Widget _fallback(double size) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: const Color(0xFFDCE8FF),
+      child: Text(
+        name.isEmpty ? '?' : name[0].toUpperCase(),
+        style: TextStyle(
+          color: AppTheme.primaryBlue,
+          fontSize: radius * 0.8,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}

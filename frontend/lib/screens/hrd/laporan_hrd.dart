@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/employee_avatar.dart';
 
 class HrdReportPanel extends StatefulWidget {
   const HrdReportPanel({
     super.key,
     required this.api,
     required this.dashboard,
+    this.profile,
   });
 
   final ApiService api;
   final Map<String, dynamic> dashboard;
+  final Map<String, dynamic>? profile;
 
   @override
   State<HrdReportPanel> createState() => _HrdReportPanelState();
@@ -108,8 +111,19 @@ class _HrdReportPanelState extends State<HrdReportPanel> {
     await _loadReport();
   }
 
-  void _chooseDepartment() {
-    final departments = ['Semua', 'Desain', 'Produksi', 'Keuangan', 'SDM'];
+  void _chooseDepartment(List<Map<String, dynamic>> employees) {
+    final dynamicDepts = employees
+        .map((e) => e['division']?.toString().trim() ?? '')
+        .where((d) => d.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final departments = [
+      'Semua',
+      ...dynamicDepts.isNotEmpty
+          ? dynamicDepts
+          : ['Desain', 'Produksi', 'Keuangan', 'SDM'],
+    ];
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -197,7 +211,13 @@ class _HrdReportPanelState extends State<HrdReportPanel> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           // Top LookIn Logo & Avatar
-          const HrdTopBar(showAvatar: true),
+          HrdTopBar(
+            showAvatar: true,
+            avatarUrl: widget.api.resolveStorageUrl(
+              widget.profile?['avatar_url']?.toString() ??
+                  widget.profile?['avatar']?.toString(),
+            ),
+          ),
           const SizedBox(height: 12),
 
           // Title & Subtitle
@@ -239,7 +259,7 @@ class _HrdReportPanelState extends State<HrdReportPanel> {
                 child: _FilterCard(
                   label: 'Departemen',
                   value: _selectedDepartment,
-                  onTap: _loading ? null : _chooseDepartment,
+                  onTap: _loading ? null : () => _chooseDepartment(allEmployees),
                 ),
               ),
             ],
@@ -376,7 +396,9 @@ class _HrdReportPanelState extends State<HrdReportPanel> {
               ),
             )
           else
-            ...employees.map((emp) => _EmployeeStatusCard(employee: emp)),
+            ...employees.map(
+              (emp) => _EmployeeStatusCard(api: widget.api, employee: emp),
+            ),
         ],
       ),
     );
@@ -533,8 +555,9 @@ class _ChartLegend extends StatelessWidget {
 }
 
 class _EmployeeStatusCard extends StatelessWidget {
-  const _EmployeeStatusCard({required this.employee});
+  const _EmployeeStatusCard({required this.api, required this.employee});
 
+  final ApiService api;
   final Map<String, dynamic> employee;
 
   @override
@@ -544,6 +567,9 @@ class _EmployeeStatusCard extends StatelessWidget {
     final division = employee['division']?.toString() ??
         employee['department']?.toString() ??
         'Desain';
+    final avatarUrl = api.resolveStorageUrl(
+      employee['avatar_url']?.toString() ?? employee['avatar']?.toString(),
+    );
 
     // Subtitle e.g. "Desain · H 8 T 0 A 0"
     final subtitle = '$division · ${_statSummary(status)}';
@@ -567,17 +593,10 @@ class _EmployeeStatusCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          CircleAvatar(
+          UserAvatarBadge(
+            name: name,
+            avatarUrl: avatarUrl,
             radius: 20,
-            backgroundColor: const Color(0xFFDCE8FF),
-            child: Text(
-              name.isEmpty ? '?' : name[0].toUpperCase(),
-              style: const TextStyle(
-                color: HrdTheme.primaryBlue,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
           ),
           const SizedBox(width: 12),
           Expanded(

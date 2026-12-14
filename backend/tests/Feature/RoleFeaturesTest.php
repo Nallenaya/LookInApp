@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\EmployeeRequest;
+use App\Models\FaceModel;
+use App\Models\FacePhoto;
 use App\Models\Presensi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -301,6 +303,105 @@ class RoleFeaturesTest extends TestCase
             ->assertOk()
             ->assertHeader('Access-Control-Allow-Origin', '*')
             ->assertHeader('Content-Type', 'image/png');
+    }
+
+    public function test_employee_profile_and_avatar_updates_propagate_to_hrd_and_admin_views(): void
+    {
+        Storage::fake('public');
+
+        $admin = $this->makeUser('admin');
+        $hrd = $this->makeUser('hrd');
+        $employee = $this->makeUser('karyawan');
+
+        EmployeeRequest::create([
+            'user_id' => $employee->id,
+            'type' => 'izin',
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->toDateString(),
+            'reason' => 'Urusan keluarga',
+        ]);
+
+        Sanctum::actingAs($employee);
+        $this->putJson('/api/profile', [
+            'name' => 'Karyawan Baru',
+            'email' => $employee->email,
+            'phone' => '081234567899',
+            'address' => 'Yogyakarta Baru',
+        ])->assertOk();
+
+        $avatar = UploadedFile::fake()->image('new_avatar.png', 120, 120);
+        $avatarRes = $this->post('/api/profile/avatar', [
+            'avatar' => $avatar,
+        ], ['Accept' => 'application/json'])->assertOk();
+        $avatarUrl = $avatarRes->json('avatar_url');
+        $this->assertNotNull($avatarUrl);
+
+        Sanctum::actingAs($hrd);
+        $this->getJson('/api/hrd/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.employee_statuses.0.name', 'Karyawan Baru')
+            ->assertJsonPath('data.employee_statuses.0.avatar_url', $avatarUrl)
+            ->assertJsonPath('data.notifications.0.user.avatar_url', $avatarUrl);
+
+        $this->getJson('/api/requests')
+            ->assertOk()
+            ->assertJsonPath('data.0.user.name', 'Karyawan Baru')
+            ->assertJsonPath('data.0.user.avatar_url', $avatarUrl);
+
+        $this->actingAs($admin)
+            ->get('/admin/karyawan')
+            ->assertOk()
+            ->assertSee('Karyawan Baru')
+            ->assertSee($avatarUrl, false);
+
+        $this->actingAs($admin)
+            ->get("/admin/karyawan/{$employee->id}")
+            ->assertOk()
+            ->assertSee('Karyawan Baru')
+            ->assertSee($avatarUrl, false);
+
+        $this->actingAs($admin)
+            ->get('/admin/monitoring')
+            ->assertOk()
+            ->assertSee($avatarUrl, false);
+
+        $this->actingAs($admin)
+            ->get('/admin/laporan')
+            ->assertOk()
+            ->assertSee($avatarUrl, false);
+    }
+
+    public function test_face_model_many_to_many_relationships_work(): void
+    {
+        $employee = $this->makeUser('karyawan');
+        $photo = FacePhoto::create([
+            'user_id' => $employee->id,
+            'person_name' => $employee->name,
+            'pose' => 'front',
+            'image_path' => '1_User/front_test.jpg',
+            'quality_score' => 120.5,
+            'source' => 'api',
+        ]);
+        $model = FaceModel::create([
+            'model_version' => 'deepface-facenet512-test',
+            'arch' => 'Facenet512',
+            'num_classes' => 1,
+            'label_map' => json_encode([(string) $employee->id => $employee->name]),
+            'threshold' => 0.65,
+        ]);
+
+        $model->users()->attach($employee->id, [
+            'label_index' => 0,
+            'photo_count' => 1,
+        ]);
+        $model->photos()->attach($photo->id, [
+            'split' => 'gallery',
+        ]);
+
+        $this->assertCount(1, $model->fresh()->users);
+        $this->assertCount(1, $model->fresh()->photos);
+        $this->assertCount(1, $employee->fresh()->faceModels);
+        $this->assertCount(1, $photo->fresh()->models);
     }
 
     private function makeUser(string $role): User

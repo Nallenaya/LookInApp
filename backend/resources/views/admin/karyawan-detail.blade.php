@@ -127,6 +127,14 @@
         justify-content: center;
         color: #94A3B8;
         flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .large-avatar-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
     }
 
     .profile-meta h2 {
@@ -300,7 +308,11 @@
 
         <div class="employee-profile-header">
             <div class="large-avatar-box">
-                <svg width="50" height="50" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                @if ($employee->avatar_url)
+                    <img src="{{ $employee->avatar_url }}" alt="{{ $employee->name }}">
+                @else
+                    <svg width="50" height="50" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                @endif
             </div>
             <div class="profile-meta">
                 <h2>{{ $employee->name }}</h2>

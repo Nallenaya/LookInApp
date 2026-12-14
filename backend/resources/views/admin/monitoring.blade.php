@@ -151,6 +151,14 @@
         justify-content: center;
         color: #FFFFFF;
         flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .employee-avatar-circle img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
     }
 
     .employee-meta h4 {
@@ -272,7 +280,11 @@
                 <div class="activity-row {{ $idx % 2 == 0 ? 'bg-light-blue' : 'bg-white' }}" data-name="{{ strtolower($act['user']->name) }} {{ strtolower($act['user']->employee_id ?? '') }}">
                     <div class="employee-info-cell">
                         <div class="employee-avatar-circle">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                            @if ($act['user']->avatar_url)
+                                <img src="{{ $act['user']->avatar_url }}" alt="{{ $act['user']->name }}">
+                            @else
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                            @endif
                         </div>
                         <div class="employee-meta">
                             <h4>{{ $act['user']->name }}</h4>

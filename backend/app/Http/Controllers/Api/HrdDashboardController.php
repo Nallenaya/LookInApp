@@ -25,7 +25,14 @@ class HrdDashboardController
         $employees = User::query()
             ->where('role', 'karyawan')
             ->where('is_active', true);
-        $employeeList = (clone $employees)->orderBy('name')->get(['id', 'name', 'email']);
+        $employeeList = (clone $employees)->orderBy('name')->get([
+            'id',
+            'name',
+            'email',
+            'avatar',
+            'division',
+            'position',
+        ]);
         $employeeIds = $employeeList->pluck('id');
         $employeeCount = $employeeList->count();
         $presentCount = Presensi::query()
@@ -61,6 +68,10 @@ class HrdDashboardController
                 'id' => $employee->id,
                 'name' => $employee->name,
                 'email' => $employee->email,
+                'avatar' => $employee->avatar,
+                'avatar_url' => $employee->avatar_url,
+                'division' => $employee->division,
+                'position' => $employee->position,
                 'status' => $attendance
                     ? 'hadir'
                     : ($activeRequest?->type ?? 'alpa'),
@@ -88,7 +99,7 @@ class HrdDashboardController
             ->count();
 
         $notifications = (clone $employeeRequests)
-            ->with('user:id,name')
+            ->with('user:id,name,email,avatar,division,position')
             ->latest('created_at')
             ->limit(5)
             ->get(['id', 'user_id', 'type', 'start_date', 'end_date', 'status', 'created_at']);

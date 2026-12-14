@@ -36,6 +36,9 @@ class _HrdDashboardState extends State<HrdDashboard> {
 
   late final ApiService _api;
   int _selectedIndex = 0;
+  int _approvalsRefreshVersion = 0;
+  int _visitedHomeCount = 0;
+  int _visitedApprovalsCount = 0;
   bool _editingProfile = false;
   Map<String, dynamic> _profile = {};
   Map<String, dynamic> _dashboard = {};
@@ -71,6 +74,22 @@ class _HrdDashboardState extends State<HrdDashboard> {
       setState(() => _error = ApiService.errorMessage(error));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refreshSilently() async {
+    try {
+      final result = await Future.wait<Map<String, dynamic>>([
+        _api.profile(),
+        _api.hrdDashboard(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _profile = result[0];
+        _dashboard = result[1];
+      });
+    } catch (_) {
+      // Keep existing overview data during background refresh.
     }
   }
 
@@ -112,10 +131,17 @@ class _HrdDashboardState extends State<HrdDashboard> {
       );
     }
     return HrdHomePanel(
+      api: _api,
       profile: _profile,
       dashboard: _dashboard,
       onRefresh: _loadOverview,
-      onSeeRequests: () => setState(() => _selectedIndex = 1),
+      onSeeRequests: () => setState(() {
+        _selectedIndex = 1;
+        _visitedApprovalsCount++;
+        if (_visitedApprovalsCount > 1) {
+          _approvalsRefreshVersion++;
+        }
+      }),
     );
   }
 
@@ -123,17 +149,31 @@ class _HrdDashboardState extends State<HrdDashboard> {
   Widget build(BuildContext context) {
     final pages = [
       _overview(),
-      HrdApprovalsPanel(api: _api, onChanged: _loadOverview),
-      HrdReportPanel(api: _api, dashboard: _dashboard),
+      HrdApprovalsPanel(
+        api: _api,
+        profile: _profile,
+        refreshVersion: _approvalsRefreshVersion,
+        onChanged: _loadOverview,
+      ),
+      HrdReportPanel(
+        api: _api,
+        dashboard: _dashboard,
+        profile: _profile,
+      ),
       _editingProfile
           ? ProfilePanel(
               key: const ValueKey('hrd-profile-editor'),
               api: _api,
+              onSaved: () {
+                setState(() => _editingProfile = false);
+                _refreshSilently();
+              },
             )
           : HrdProfilePanel(
               api: _api,
               onEdit: () => setState(() => _editingProfile = true),
               onLogout: _logout,
+              onProfileChanged: _refreshSilently,
             ),
     ];
 
@@ -172,6 +212,17 @@ class _HrdDashboardState extends State<HrdDashboard> {
                     setState(() {
                       _selectedIndex = index;
                       if (index != 3) _editingProfile = false;
+                      if (index == 0) {
+                        _visitedHomeCount++;
+                        if (_visitedHomeCount > 0) {
+                          _refreshSilently();
+                        }
+                      } else if (index == 1) {
+                        _visitedApprovalsCount++;
+                        if (_visitedApprovalsCount > 1) {
+                          _approvalsRefreshVersion++;
+                        }
+                      }
                     });
                   },
                   splashColor: Colors.transparent,

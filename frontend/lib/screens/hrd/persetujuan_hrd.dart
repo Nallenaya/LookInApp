@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/employee_avatar.dart';
 import 'detail_pengajuan_screen.dart';
 
 class HrdApprovalsPanel extends StatefulWidget {
@@ -10,10 +11,14 @@ class HrdApprovalsPanel extends StatefulWidget {
     super.key,
     required this.api,
     required this.onChanged,
+    this.profile,
+    this.refreshVersion = 0,
   });
 
   final ApiService api;
   final Future<void> Function() onChanged;
+  final Map<String, dynamic>? profile;
+  final int refreshVersion;
 
   @override
   State<HrdApprovalsPanel> createState() => _HrdApprovalsPanelState();
@@ -33,6 +38,14 @@ class _HrdApprovalsPanelState extends State<HrdApprovalsPanel> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant HrdApprovalsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshVersion != oldWidget.refreshVersion) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -175,7 +188,13 @@ class _HrdApprovalsPanelState extends State<HrdApprovalsPanel> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           // Top LookIn Logo & Avatar
-          const HrdTopBar(showAvatar: true),
+          HrdTopBar(
+            showAvatar: true,
+            avatarUrl: widget.api.resolveStorageUrl(
+              widget.profile?['avatar_url']?.toString() ??
+                  widget.profile?['avatar']?.toString(),
+            ),
+          ),
           const SizedBox(height: 12),
 
           // Title & Count
@@ -258,6 +277,11 @@ class _HrdApprovalsPanelState extends State<HrdApprovalsPanel> {
     final name = user is Map
         ? user['name']?.toString() ?? 'Karyawan'
         : 'Karyawan';
+    final userAvatar = user is Map
+        ? widget.api.resolveStorageUrl(
+            user['avatar_url']?.toString() ?? user['avatar']?.toString(),
+          )
+        : null;
     final division = user is Map
         ? user['division']?.toString() ??
             (item['division']?.toString() ?? 'Desain')
@@ -289,17 +313,10 @@ class _HrdApprovalsPanelState extends State<HrdApprovalsPanel> {
           // Header Row: Avatar, Name, Department, Type Badge
           Row(
             children: [
-              CircleAvatar(
+              UserAvatarBadge(
+                name: name,
+                avatarUrl: userAvatar,
                 radius: 20,
-                backgroundColor: const Color(0xFFDCE8FF),
-                child: Text(
-                  name.isEmpty ? '?' : name[0].toUpperCase(),
-                  style: const TextStyle(
-                    color: HrdTheme.primaryBlue,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
               ),
               const SizedBox(width: 10),
               Expanded(

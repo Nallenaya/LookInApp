@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -272,6 +273,32 @@ class _NativeAttendanceCameraPageState<T>
     super.dispose();
   }
 
+  Widget _buildProportionalPreview(CameraController controller) {
+    final previewSize = controller.value.previewSize;
+    final isPortrait =
+        MediaQuery.orientationOf(context) == Orientation.portrait;
+    final ratio = controller.value.aspectRatio > 0
+        ? controller.value.aspectRatio
+        : 4 / 3;
+    final previewWidth = previewSize != null
+        ? (isPortrait ? previewSize.height : previewSize.width)
+        : (isPortrait ? 3.0 : 3.0 * ratio);
+    final previewHeight = previewSize != null
+        ? (isPortrait ? previewSize.width : previewSize.height)
+        : (isPortrait ? 3.0 * ratio : 3.0);
+
+    return ClipRect(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: previewWidth,
+          height: previewHeight,
+          child: CameraPreview(controller),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
@@ -281,8 +308,26 @@ class _NativeAttendanceCameraPageState<T>
       action: widget.action,
       preview: _initializing
           ? const ColoredBox(color: Color(0xFF2A1D40))
+          : photo != null
+          ? FutureBuilder<Uint8List>(
+              future: photo.readAsBytes(),
+              builder: (_, snapshot) {
+                final bytes = snapshot.data;
+                if (bytes == null) {
+                  return controller != null && controller.value.isInitialized
+                      ? _buildProportionalPreview(controller)
+                      : const ColoredBox(color: Color(0xFF2A1D40));
+                }
+                return Image.memory(
+                  bytes,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                );
+              },
+            )
           : controller != null && controller.value.isInitialized
-          ? CameraPreview(controller)
+          ? _buildProportionalPreview(controller)
           : const ColoredBox(color: Color(0xFF2A1D40)),
       cameraReady:
           !_initializing &&

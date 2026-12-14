@@ -177,6 +177,14 @@
         justify-content: center;
         color: #FFFFFF;
         flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .emp-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
     }
 
     .emp-name {
@@ -277,7 +285,11 @@
             <div class="preview-row {{ $idx % 2 == 0 ? 'bg-blue' : 'bg-gray' }}">
                 <div class="employee-cell">
                     <div class="emp-avatar">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        @if ($item['user']->avatar_url)
+                            <img src="{{ $item['user']->avatar_url }}" alt="{{ $item['user']->name }}">
+                        @else
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        @endif
                     </div>
                     <span class="emp-name">{{ $item['user']->name }}</span>
                 </div>

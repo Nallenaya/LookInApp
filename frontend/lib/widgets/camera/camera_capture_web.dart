@@ -61,7 +61,9 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
       ..playsInline = true
       ..style.width = '100%'
       ..style.height = '100%'
+      ..style.display = 'block'
       ..style.objectFit = 'cover'
+      ..style.objectPosition = 'center'
       ..style.backgroundColor = '#111827';
     _viewType = 'attendance-camera-${identityHashCode(this)}';
     ui_web.platformViewRegistry.registerViewFactory(
@@ -174,9 +176,8 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                height: 300,
-                width: double.infinity,
+              child: AspectRatio(
+                aspectRatio: 4 / 3,
                 child: Semantics(
                   label: 'Pratinjau kamera',
                   child: HtmlElementView(viewType: _viewType),

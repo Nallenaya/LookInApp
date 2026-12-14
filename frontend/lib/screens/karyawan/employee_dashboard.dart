@@ -86,6 +86,10 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
           ? ProfilePanel(
               key: const ValueKey('employee-profile-editor'),
               api: _api,
+              onSaved: () {
+                setState(() => _editingProfile = false);
+                _onAvatarChanged();
+              },
             )
           : EmployeeProfilePanel(
               api: _api,

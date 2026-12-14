@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 
 class HrdHomePanel extends StatelessWidget {
   const HrdHomePanel({
     super.key,
+    this.api,
     required this.profile,
     required this.dashboard,
     required this.onRefresh,
     required this.onSeeRequests,
   });
 
+  final ApiService? api;
   final Map<String, dynamic> profile;
   final Map<String, dynamic> dashboard;
   final Future<void> Function() onRefresh;
@@ -55,17 +58,47 @@ class HrdHomePanel extends StatelessWidget {
                 radius: 26,
                 backgroundColor: Colors.white,
                 child: ClipOval(
-                  child: Image.asset(
-                    'assets/images/avatar_hrd.png',
-                    width: 52,
-                    height: 52,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Icon(
-                      Icons.person,
-                      size: 32,
-                      color: HrdTheme.textDark,
-                    ),
-                  ),
+                  child: () {
+                    final rawAvatar =
+                        profile['avatar_url']?.toString() ??
+                        profile['avatar']?.toString();
+                    final resolved = api?.resolveStorageUrl(rawAvatar) ??
+                        (rawAvatar != null &&
+                                (rawAvatar.startsWith('http://') ||
+                                    rawAvatar.startsWith('https://'))
+                            ? rawAvatar
+                            : null);
+                    if (resolved != null && resolved.isNotEmpty) {
+                      return Image.network(
+                        resolved,
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Image.asset(
+                          'assets/images/avatar_hrd.png',
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.person,
+                            size: 32,
+                            color: HrdTheme.textDark,
+                          ),
+                        ),
+                      );
+                    }
+                    return Image.asset(
+                      'assets/images/avatar_hrd.png',
+                      width: 52,
+                      height: 52,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.person,
+                        size: 32,
+                        color: HrdTheme.textDark,
+                      ),
+                    );
+                  }(),
                 ),
               ),
               const SizedBox(width: 12),

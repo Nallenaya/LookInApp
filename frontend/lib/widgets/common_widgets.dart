@@ -63,12 +63,28 @@ class HrdTopBar extends StatelessWidget {
           if (showAvatar)
             GestureDetector(
               onTap: onAvatarTap,
-              child: const CircleAvatar(
-                radius: 20,
-                backgroundColor: Colors.white,
-                backgroundImage:
-                    AssetImage('assets/images/avatar_persetujuan.png'),
-              ),
+              child: avatarUrl != null && avatarUrl!.trim().isNotEmpty
+                  ? ClipOval(
+                      child: Image.network(
+                        avatarUrl!.trim(),
+                        width: 40,
+                        height: 40,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const CircleAvatar(
+                          radius: 20,
+                          backgroundColor: Colors.white,
+                          backgroundImage: AssetImage(
+                            'assets/images/avatar_persetujuan.png',
+                          ),
+                        ),
+                      ),
+                    )
+                  : const CircleAvatar(
+                      radius: 20,
+                      backgroundColor: Colors.white,
+                      backgroundImage:
+                          AssetImage('assets/images/avatar_persetujuan.png'),
+                    ),
             ),
         ],
       ),

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/camera/camera_capture.dart';
+import 'edit_profile_panel.dart';
 
 /// Shared detailed profile view with Personal, Professional, and Documents tabs.
 class MyProfileScreen extends StatefulWidget {
@@ -114,9 +115,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       if (!mounted) return;
 
       setState(() {
-        _profile['avatar'] = result['avatar'] ?? _profile['avatar'];
-        _profile['avatar_url'] = result['avatar_url'] ??
-            widget.api.resolveStorageUrl(result['avatar']?.toString());
+        _profile = Map<String, dynamic>.from(_profile)
+          ..['avatar'] = result['avatar'] ?? _profile['avatar']
+          ..['avatar_url'] = result['avatar_url'] ??
+              widget.api.resolveStorageUrl(result['avatar']?.toString());
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -161,6 +163,25 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Edit Profil',
+            icon: const Icon(Icons.edit_outlined, color: AppTheme.primaryBlue),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Edit Profil')),
+                    body: EditProfilePanel(
+                      api: widget.api,
+                      onSaved: _loadProfile,
+                    ),
+                  ),
+                ),
+              ).then((_) => _loadProfile());
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: _loading

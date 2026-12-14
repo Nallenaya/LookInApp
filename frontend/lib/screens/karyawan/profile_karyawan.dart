@@ -145,7 +145,10 @@ class _EmployeeProfilePanelState extends State<EmployeeProfilePanel> {
           initialProfile: _profile,
         ),
       ),
-    ).then((_) => _load());
+    ).then((_) async {
+      await _load();
+      widget.onAvatarChanged?.call();
+    });
   }
 
   void _navigateToSettings() {
@@ -156,7 +159,10 @@ class _EmployeeProfilePanelState extends State<EmployeeProfilePanel> {
           profile: _profile,
         ),
       ),
-    ).then((_) => _load());
+    ).then((_) async {
+      await _load();
+      widget.onAvatarChanged?.call();
+    });
   }
 
   void _navigateToTerms() {
@@ -291,7 +297,7 @@ class _EmployeeProfilePanelState extends State<EmployeeProfilePanel> {
                 width: 230,
                 height: 44,
                 child: FilledButton(
-                  onPressed: _navigateToMyProfile,
+                  onPressed: widget.onEdit,
                   style: FilledButton.styleFrom(
                     backgroundColor: HrdTheme.primaryBlue,
                     shape: RoundedRectangleBorder(
