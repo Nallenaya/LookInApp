@@ -1,0 +1,14 @@
+deepface>=0.0.93
+tf-keras>=2.16
+tensorflow>=2.16
+numpy
+opencv-contrib-python
+mtcnn
+retina-face
+mysql-connector-python
+fastapi
+uvicorn[standard]
+python-multipart
+scikit-learn
+matplotlib
+pillow

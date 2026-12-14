@@ -1,11 +1,47 @@
-# Ruang Integrasi Pengenalan Wajah
+# LookIn – Face Recognition: Full DeepFace (Detection, Alignment & Embedding)
 
-Folder ini disediakan sebagai ruang kerja untuk mengembangkan dan mengintegrasikan
-fitur pengenalan wajah dengan backend LookIn.
+Sistem presensi pengenalan wajah **1:1** berbasis **Full DeepFace** (default: model embedding `Facenet512` 512-D L2-normalized + detektor/aligner `mtcnn` untuk API/batch dan `opencv` untuk webcam live).
 
-Saat ini belum ada kode layanan pengenalan wajah yang aktif. Sebelum menghubungkan
-fitur ini ke aplikasi, sepakati terlebih dahulu kontrak API dan alur presensi dengan
-tim utama. Simpan kode, daftar dependensi, dan dokumentasi layanan di folder ini.
+Karyawan baru yang didaftarkan lewat API (`/register`, `/register-batch`) atau webcam (`verify_webcam.py register`) langsung dideteksi, di-align, dan diekstrak template embedding DeepFace-nya sehingga **langsung bisa presensi tanpa perlu training ulang**.
 
-Jangan commit virtual environment (`.venv`), model hasil unduhan, atau data wajah.
-Tambahkan instruksi setup dan cara menjalankan tes saat layanan mulai dibuat.
+## Komponen Utama
+```
+config.py              pengaturan terpusat DeepFace (model, detektor, DB, threshold)
+model.py               DeepFaceEmbedder (Facenet512 / ArcFace / Facenet / SFace / dll)
+face_utils.py          deteksi wajah & eye-alignment (DeepFace.extract_faces) + filter kualitas
+matching.py            cosine similarity top-k & manajemen template JSON
+photo_store.py         simpan foto wajah ke dataset/processed + dataset/raw + catat di MySQL
+database.py            koneksi & query MySQL (face_photos, face_models, face_verification_logs)
+enroll_from_folder.py  catat dataset/processed ke MySQL & bangun template DeepFace
+train.py               sinkronisasi ulang template + kalibrasi threshold + catat face_models
+evaluate.py            evaluasi Leave-One-Out, ROC-AUC, EER, FRR/FAR & simpan threshold
+model_report.py        laporan akurasi lengkap + grafik perbandingan
+verify_webcam.py       demo webcam register & presensi 1:1 real-time
+api.py                 layanan REST API FastAPI (kompatibel dengan kontrak Laravel/Flutter)
+```
+
+## Langkah Menjalankan
+```bash
+pip install -r requirements.txt
+# Jika webcam cv2.imshow error setelah instalasi deepface (tertimpa versi headless):
+# pip uninstall -y opencv-contrib-python-headless && pip install --force-reinstall --no-deps opencv-contrib-python
+python database.py                      # buat tabel MySQL
+python prepare_dataset.py               # (opsional) deteksi + align foto baru di dataset/raw
+python enroll_from_folder.py            # catat dataset/processed ke DB & bangun template DeepFace
+python evaluate.py --save-threshold     # evaluasi LOO & kalibrasi threshold DeepFace
+python model_report.py                  # laporan akurasi lengkap + grafik
+```
+
+Webcam & API:
+```bash
+python verify_webcam.py register --user-id 5 --name Andi
+python verify_webcam.py verify --user-id 1
+python manage_users.py list
+uvicorn api:app --host 0.0.0.0 --port 8000
+```
+
+## Ganti Model atau Detektor DeepFace (Opsional)
+Atur environment variable sebelum menjalankan API/skrip:
+- `DEEPFACE_MODEL`: `Facenet512` (default), `ArcFace`, `Facenet`, `SFace`, `GhostFaceNet`, `VGG-Face`
+- `DEEPFACE_DETECTOR`: `mtcnn` (default), `retinaface`, `opencv`, `ssd`, `yunet`, `mediapipe`
+- `WEBCAM_DETECTOR`: `opencv` (default cepat), `mtcnn`, `retinaface`, `yunet`

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EmployeeRequestController;
+use App\Http\Controllers\Api\FaceEnrollmentController;
 use App\Http\Controllers\Api\HrdDashboardController;
 use App\Http\Controllers\Api\PresensiController;
 use App\Http\Controllers\Api\ProfileController;
@@ -17,6 +18,10 @@ Route::middleware(['auth:sanctum', 'role:hrd,karyawan'])->group(function () {
     Route::put('/profile', [ProfileController::class, 'update']);
     Route::get('/profile/avatar', [ProfileController::class, 'avatar']);
     Route::post('/profile/avatar', [ProfileController::class, 'uploadAvatar']);
+
+    Route::get('/face/status', [FaceEnrollmentController::class, 'status']);
+    Route::post('/face/enroll', [FaceEnrollmentController::class, 'enroll']);
+    Route::delete('/face/enroll', [FaceEnrollmentController::class, 'destroy']);
 
     Route::get('/hrd/dashboard', HrdDashboardController::class)
         ->middleware('role:hrd');

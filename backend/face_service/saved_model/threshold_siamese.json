@@ -1,0 +1,7 @@
+{
+  "threshold": 0.9098,
+  "metric": "cosine_similarity_top3",
+  "target_far": 0.01,
+  "min_threshold": 0.65,
+  "from_tag": "dev"
+}

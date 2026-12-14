@@ -2,15 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\FaceRecognition\FaceRecognitionProvider;
 use App\Models\EmployeeRequest;
+use App\Models\FaceRecognitionLog;
 use App\Models\Presensi;
 use App\Models\User;
+use App\Services\FaceRecognition\DeepFaceRecognitionProvider;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class AdminWebController extends Controller
 {
@@ -486,10 +492,13 @@ class AdminWebController extends Controller
 
         // Store face photos if uploaded
         $angles = ['face_depan', 'face_samping_kiri', 'face_samping_kanan', 'face_menunduk', 'face_menengadah'];
+        $poseFiles = [];
         foreach ($angles as $angle) {
             if ($request->hasFile($angle)) {
-                $path = $request->file($angle)->store('faces', 'public');
+                $uploaded = $request->file($angle);
+                $path = $uploaded->store('faces', 'public');
                 $userData[$angle] = $path;
+                $poseFiles[$angle] = $uploaded;
             } else {
                 // If not uploaded, set default asset
                 $userData[$angle] = 'assets/design/' . str_replace('_', '-', $angle) . '.png';
@@ -497,9 +506,12 @@ class AdminWebController extends Controller
         }
 
         $user = User::create($userData);
+        $syncWarning = $this->syncFaceService($user, $poseFiles, $request);
 
-        return redirect()->route('admin.karyawan.detail', $user->id)
+        $redirect = redirect()->route('admin.karyawan.detail', $user->id)
             ->with('success', 'Karyawan dan data wajah berhasil didaftarkan!');
+
+        return $syncWarning ? $redirect->with('warning', $syncWarning) : $redirect;
     }
 
     /**
@@ -598,16 +610,22 @@ class AdminWebController extends Controller
 
         // Check for face uploads
         $angles = ['face_depan', 'face_samping_kiri', 'face_samping_kanan', 'face_menunduk', 'face_menengadah'];
+        $poseFiles = [];
         foreach ($angles as $angle) {
             if ($request->hasFile($angle)) {
-                $path = $request->file($angle)->store('faces', 'public');
+                $uploaded = $request->file($angle);
+                $path = $uploaded->store('faces', 'public');
                 $validated[$angle] = $path;
+                $poseFiles[$angle] = $uploaded;
             }
         }
 
         $employee->update($validated);
+        $syncWarning = $this->syncFaceService($employee, $poseFiles, $request);
 
-        return back()->with('success', 'Data karyawan berhasil diperbarui.');
+        return $syncWarning
+            ? back()->with('success', 'Data karyawan berhasil diperbarui.')->with('warning', $syncWarning)
+            : back()->with('success', 'Data karyawan berhasil diperbarui.');
     }
 
     /**
@@ -616,9 +634,58 @@ class AdminWebController extends Controller
     public function karyawanDelete($id)
     {
         $employee = User::where('role', 'karyawan')->findOrFail($id);
+        if (config('services.face_recognition.enabled')) {
+            try {
+                app(FaceRecognitionProvider::class)->removeEnrollment($employee);
+            } catch (Throwable $exception) {
+                Log::warning('Failed removing face enrollment during delete', [
+                    'user_id' => $employee->id,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
         $employee->delete();
 
         return redirect()->route('admin.karyawan')->with('success', 'Karyawan berhasil dihapus.');
+    }
+
+    /**
+     * @param  array<string, UploadedFile>  $poseFiles
+     */
+    private function syncFaceService(User $user, array $poseFiles, Request $request): ?string
+    {
+        if ($poseFiles === [] || ! config('services.face_recognition.enabled')) {
+            return null;
+        }
+
+        try {
+            $provider = app(FaceRecognitionProvider::class);
+            if ($provider instanceof DeepFaceRecognitionProvider) {
+                $provider->enrollBatch($user, $poseFiles);
+            } else {
+                $first = reset($poseFiles);
+                if ($first instanceof UploadedFile) {
+                    $provider->enroll($user, $first);
+                }
+            }
+
+            FaceRecognitionLog::create([
+                'user_id' => $user->id,
+                'action_type' => 'enrollment',
+                'is_matched' => true,
+                'device_info' => $request->userAgent(),
+                'ip_address' => $request->ip(),
+            ]);
+
+            return null;
+        } catch (Throwable $exception) {
+            Log::warning('Face service enrollment sync failed', [
+                'user_id' => $user->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return 'Data karyawan tersimpan, tetapi sinkronisasi ke face_service gagal: ' . $exception->getMessage();
+        }
     }
 
     /**

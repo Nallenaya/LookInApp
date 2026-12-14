@@ -1,0 +1,282 @@
+{
+ "classes": [
+  "1_Lintang",
+  "2_Azhara",
+  "2_Azzahra",
+  "3_Ika",
+  "4_Azzah",
+  "6_Nallen",
+  "7_Elang",
+  "8_Khanza",
+  "9_Faudan"
+ ],
+ "seed": 42,
+ "train": [
+  [
+   "1_Lintang/front_webcam_1796813761370.jpg",
+   0
+  ],
+  [
+   "1_Lintang/other_webcam_1796813757886.jpg",
+   0
+  ],
+  [
+   "1_Lintang/left_webcam_1796813745904.jpg",
+   0
+  ],
+  [
+   "1_Lintang/down_webcam_1796813752296.jpg",
+   0
+  ],
+  [
+   "1_Lintang/front_webcam_1796813736989.jpg",
+   0
+  ],
+  [
+   "2_Azhara/left_webcam_1796814717974.jpg",
+   1
+  ],
+  [
+   "2_Azhara/other_webcam_1796814762198.jpg",
+   1
+  ],
+  [
+   "2_Azhara/up_webcam_1796814744953.jpg",
+   1
+  ],
+  [
+   "2_Azhara/front_webcam_1796814687440.jpg",
+   1
+  ],
+  [
+   "2_Azzahra/right_webcam_1796814727502.jpg",
+   2
+  ],
+  [
+   "2_Azzahra/left_webcam_1796814717974.jpg",
+   2
+  ],
+  [
+   "2_Azzahra/other_webcam_1796814762198.jpg",
+   2
+  ],
+  [
+   "2_Azzahra/front_webcam_1796814687440.jpg",
+   2
+  ],
+  [
+   "3_Ika/front_webcam_1796814895088.jpg",
+   3
+  ],
+  [
+   "3_Ika/down_webcam_1796814885822.jpg",
+   3
+  ],
+  [
+   "3_Ika/right_webcam_1796814880849.jpg",
+   3
+  ],
+  [
+   "3_Ika/left_webcam_1796814849802.jpg",
+   3
+  ],
+  [
+   "3_Ika/right_webcam_1796814852682.jpg",
+   3
+  ],
+  [
+   "3_Ika/down_webcam_1796814863453.jpg",
+   3
+  ],
+  [
+   "3_Ika/up_webcam_1796814870318.jpg",
+   3
+  ],
+  [
+   "3_Ika/front_webcam_1796814875907.jpg",
+   3
+  ],
+  [
+   "3_Ika/front_webcam_1796814842408.jpg",
+   3
+  ],
+  [
+   "4_Azzah/front_webcam_1796816675785.jpg",
+   4
+  ],
+  [
+   "4_Azzah/other_webcam_1796816724060.jpg",
+   4
+  ],
+  [
+   "4_Azzah/right_webcam_1796816689413.jpg",
+   4
+  ],
+  [
+   "4_Azzah/down_webcam_1796816696921.jpg",
+   4
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185354.jpg",
+   5
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185342.jpg",
+   5
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185400.jpg",
+   5
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185335.jpg",
+   5
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185329.jpg",
+   5
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185316.jpg",
+   5
+  ],
+  [
+   "7_Elang/Screenshot 2026-12-09 185528.jpg",
+   6
+  ],
+  [
+   "7_Elang/Screenshot 2026-12-09 185522.jpg",
+   6
+  ],
+  [
+   "7_Elang/Screenshot 2026-12-09 185510.jpg",
+   6
+  ],
+  [
+   "7_Elang/Screenshot 2026-12-09 185516.jpg",
+   6
+  ],
+  [
+   "8_Khanza/Screenshot 2026-12-09 185620.jpg",
+   7
+  ],
+  [
+   "8_Khanza/Screenshot 2026-12-09 185658.jpg",
+   7
+  ],
+  [
+   "8_Khanza/Screenshot 2026-12-09 185646.jpg",
+   7
+  ],
+  [
+   "9_Faudan/Screenshot 2026-12-09 185756.jpg",
+   8
+  ],
+  [
+   "9_Faudan/Screenshot 2026-12-09 185751.jpg",
+   8
+  ]
+ ],
+ "val": [
+  [
+   "1_Lintang/right_webcam_1796813748891.jpg",
+   0
+  ],
+  [
+   "2_Azhara/down_webcam_1796814740808.jpg",
+   1
+  ],
+  [
+   "2_Azzahra/down_webcam_1796814740808.jpg",
+   2
+  ],
+  [
+   "3_Ika/other_webcam_1796814893143.jpg",
+   3
+  ],
+  [
+   "3_Ika/left_webcam_1796814878878.jpg",
+   3
+  ],
+  [
+   "4_Azzah/left_webcam_1796816684427.jpg",
+   4
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185405.jpg",
+   5
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185349.jpg",
+   5
+  ],
+  [
+   "7_Elang/Screenshot 2026-12-09 185504.jpg",
+   6
+  ],
+  [
+   "8_Khanza/Screenshot 2026-12-09 185629.jpg",
+   7
+  ],
+  [
+   "9_Faudan/Screenshot 2026-12-09 185807.jpg",
+   8
+  ]
+ ],
+ "test": [
+  [
+   "1_Lintang/up_webcam_1796813755345.jpg",
+   0
+  ],
+  [
+   "2_Azhara/right_webcam_1796814727502.jpg",
+   1
+  ],
+  [
+   "2_Azzahra/up_webcam_1796814744953.jpg",
+   2
+  ],
+  [
+   "3_Ika/up_webcam_1796814889680.jpg",
+   3
+  ],
+  [
+   "3_Ika/other_webcam_1796814873524.jpg",
+   3
+  ],
+  [
+   "4_Azzah/up_webcam_1796816705999.jpg",
+   4
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185410.jpg",
+   5
+  ],
+  [
+   "6_Nallen/Screenshot 2026-12-09 185323.jpg",
+   5
+  ],
+  [
+   "7_Elang/Screenshot 2026-12-09 185533.jpg",
+   6
+  ],
+  [
+   "8_Khanza/Screenshot 2026-12-09 185652.jpg",
+   7
+  ],
+  [
+   "9_Faudan/Screenshot 2026-12-09 185812.jpg",
+   8
+  ]
+ ],
+ "unknown": {
+  "5_Fajar": [
+   "5_Fajar/down_webcam_1796813947529.jpg",
+   "5_Fajar/front_webcam_1796813914067.jpg",
+   "5_Fajar/left_webcam_1796813923901.jpg",
+   "5_Fajar/other_webcam_1796813953901.jpg",
+   "5_Fajar/right_webcam_1796813935269.jpg",
+   "5_Fajar/up_webcam_1796813951944.jpg"
+  ]
+ }
+}

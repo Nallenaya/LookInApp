@@ -1,0 +1,35 @@
+{
+ "classes": [
+  "1_Lintang",
+  "2_Azhara",
+  "3_Ika",
+  "4_Azzah",
+  "5_Fajar",
+  "6_Nallen",
+  "7_Elang",
+  "8_Khanza",
+  "9_Faudan"
+ ],
+ "user_ids": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9
+ ],
+ "names": [
+  "Lintang",
+  "Azhara",
+  "Ika",
+  "Azzah",
+  "Fajar",
+  "Nallen",
+  "Elang",
+  "Khanza",
+  "Faudan"
+ ]
+}

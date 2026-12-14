@@ -50,7 +50,15 @@ cd backend
 php artisan test
 ```
 
-### 3. Frontend (Flutter)
+### 3. Layanan Face Recognition (`face_service`)
+```powershell
+cd backend/face_service
+.\.venv\Scripts\python.exe database.py
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 0.0.0.0 --port 8001
+```
+Pastikan di `backend/.env` nilai `FACE_RECOGNITION_ENABLED=true` dan `FACE_SERVICE_URL=http://127.0.0.1:8001`.
+
+### 4. Frontend (Flutter)
 ```powershell
 cd frontend
 flutter pub get

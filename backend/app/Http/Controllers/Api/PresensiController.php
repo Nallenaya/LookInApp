@@ -2,14 +2,24 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Contracts\FaceRecognition\FaceRecognitionProvider;
+use App\Models\FaceRecognitionLog;
 use App\Models\Presensi;
 use App\Models\User;
+use App\Services\FaceRecognition\DeepFaceRecognitionProvider;
+use App\Services\FaceRecognition\FaceRecognitionException;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 
 class PresensiController
 {
+    public function __construct(
+        private readonly FaceRecognitionProvider $faceProvider,
+    ) {}
+
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -31,8 +41,14 @@ class PresensiController
 
     public function checkIn(Request $request)
     {
+        $faceEnabled = (bool) config('services.face_recognition.enabled');
         $validated = $request->validate([
-            'foto' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:2048'],
+            'foto' => [
+                $faceEnabled ? 'required' : 'nullable',
+                'image',
+                'mimes:jpeg,png,jpg',
+                'max:4096',
+            ],
         ]);
 
         /** @var User $user */
@@ -43,6 +59,11 @@ class PresensiController
             return response()->json(['message' => 'Anda sudah melakukan Check In hari ini.'], 409);
         }
 
+        $verification = $this->verifyAttendanceFace($request, $user, $validated['foto'] ?? null, $faceEnabled);
+        if ($verification['error'] instanceof JsonResponse) {
+            return $verification['error'];
+        }
+
         $fotoPath = ($validated['foto'] ?? null)?->store('presensi', 'public');
 
         $presensi = Presensi::create([
@@ -50,19 +71,43 @@ class PresensiController
             'tanggal' => $hariIni,
             'jam_masuk' => Carbon::now()->toTimeString(),
             'foto_masuk' => $fotoPath,
+            'similarity_masuk' => $verification['similarity'],
+            'device_info' => $request->userAgent(),
             'status' => 'bekerja',
         ]);
+
+        if ($verification['verified'] === true) {
+            FaceRecognitionLog::create([
+                'user_id' => $user->id,
+                'presensi_id' => $presensi->id,
+                'action_type' => 'attendance',
+                'image_path' => $fotoPath,
+                'similarity_score' => $verification['similarity'],
+                'confidence' => $verification['confidence'],
+                'is_matched' => true,
+                'device_info' => $request->userAgent(),
+                'ip_address' => $request->ip(),
+            ]);
+        }
 
         return response()->json([
             'message' => 'Check In berhasil',
             'data' => $presensi,
+            'face_verified' => $verification['verified'] === true,
+            'similarity' => $verification['similarity'],
         ], 201);
     }
 
     public function checkOut(Request $request)
     {
+        $faceEnabled = (bool) config('services.face_recognition.enabled');
         $validated = $request->validate([
-            'foto' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:2048'],
+            'foto' => [
+                $faceEnabled ? 'required' : 'nullable',
+                'image',
+                'mimes:jpeg,png,jpg',
+                'max:4096',
+            ],
         ]);
 
         /** @var User $user */
@@ -81,18 +126,122 @@ class PresensiController
             return response()->json(['message' => 'Anda sudah melakukan Check Out hari ini.'], 409);
         }
 
+        $verification = $this->verifyAttendanceFace($request, $user, $validated['foto'] ?? null, $faceEnabled);
+        if ($verification['error'] instanceof JsonResponse) {
+            return $verification['error'];
+        }
+
         $fotoPath = ($validated['foto'] ?? null)?->store('presensi', 'public');
 
         $presensi->update([
             'jam_pulang' => Carbon::now()->toTimeString(),
             'foto_pulang' => $fotoPath,
+            'similarity_pulang' => $verification['similarity'],
+            'device_info' => $request->userAgent() ?: $presensi->device_info,
             'status' => 'selesai',
         ]);
+
+        if ($verification['verified'] === true) {
+            FaceRecognitionLog::create([
+                'user_id' => $user->id,
+                'presensi_id' => $presensi->id,
+                'action_type' => 'attendance',
+                'image_path' => $fotoPath,
+                'similarity_score' => $verification['similarity'],
+                'confidence' => $verification['confidence'],
+                'is_matched' => true,
+                'device_info' => $request->userAgent(),
+                'ip_address' => $request->ip(),
+            ]);
+        }
 
         return response()->json([
             'message' => 'Check Out berhasil',
             'data' => $presensi,
+            'face_verified' => $verification['verified'] === true,
+            'similarity' => $verification['similarity'],
         ], 200);
+    }
+
+    /**
+     * @return array{verified: ?bool, similarity: ?float, confidence: ?float, error: ?JsonResponse}
+     */
+    private function verifyAttendanceFace(
+        Request $request,
+        User $user,
+        ?UploadedFile $photo,
+        bool $faceEnabled,
+    ): array {
+        if (! $faceEnabled) {
+            return [
+                'verified' => null,
+                'similarity' => null,
+                'confidence' => null,
+                'error' => null,
+            ];
+        }
+
+        if (! $photo instanceof UploadedFile) {
+            return [
+                'verified' => false,
+                'similarity' => null,
+                'confidence' => null,
+                'error' => response()->json([
+                    'message' => 'Foto wajah wajib diambil untuk verifikasi presensi.',
+                ], 422),
+            ];
+        }
+
+        try {
+            $matched = $this->faceProvider->verify($user, $photo);
+        } catch (FaceRecognitionException $exception) {
+            return [
+                'verified' => false,
+                'similarity' => null,
+                'confidence' => null,
+                'error' => response()->json([
+                    'message' => $exception->getMessage(),
+                ], 503),
+            ];
+        }
+
+        $result = $this->faceProvider instanceof DeepFaceRecognitionProvider
+            ? $this->faceProvider->lastVerificationResult()
+            : null;
+        $rawScore = isset($result['score']) && is_numeric($result['score']) ? (float) $result['score'] : null;
+        $similarityPercent = $rawScore !== null ? round($rawScore * 100, 2) : null;
+
+        if (! $matched) {
+            FaceRecognitionLog::create([
+                'user_id' => $user->id,
+                'presensi_id' => null,
+                'action_type' => 'attendance',
+                'image_path' => null,
+                'similarity_score' => $similarityPercent,
+                'confidence' => $rawScore,
+                'is_matched' => false,
+                'device_info' => $request->userAgent(),
+                'ip_address' => $request->ip(),
+            ]);
+
+            return [
+                'verified' => false,
+                'similarity' => $similarityPercent,
+                'confidence' => $rawScore,
+                'error' => response()->json([
+                    'message' => $result['message'] ?? 'Verifikasi wajah tidak cocok dengan akun Anda.',
+                    'reason' => $result['reason'] ?? 'MISMATCH',
+                    'similarity' => $similarityPercent,
+                ], 422),
+            ];
+        }
+
+        return [
+            'verified' => true,
+            'similarity' => $similarityPercent,
+            'confidence' => $rawScore,
+            'error' => null,
+        ];
     }
 
     public function startBreak(Request $request)

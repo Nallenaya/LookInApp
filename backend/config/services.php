@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'face_recognition' => [
+        'enabled' => filter_var(env('FACE_RECOGNITION_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'url' => rtrim((string) env('FACE_SERVICE_URL', 'http://127.0.0.1:8001'), '/'),
+        'api_key' => (string) env('FACE_SERVICE_API_KEY', ''),
+        'timeout' => (int) env('FACE_SERVICE_TIMEOUT', 20),
+    ],
+
 ];

@@ -1,0 +1,7 @@
+{
+  "threshold": 0.9985767602920532,
+  "metric": "softmax_probability",
+  "target_far": 0.01,
+  "min_threshold": 0.9,
+  "from_tag": "dev"
+}

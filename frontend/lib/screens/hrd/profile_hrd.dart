@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/camera/camera_capture.dart';
 import '../../widgets/common_widgets.dart';
 import '../shared/change_password_screen.dart';
+import '../shared/face_enrollment_screen.dart';
 import '../shared/my_profile_screen.dart';
 import '../shared/privacy_policy_screen.dart';
 import '../shared/terms_screen.dart';
@@ -170,6 +171,14 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
     );
   }
 
+  void _navigateToFaceEnrollment() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FaceEnrollmentScreen(api: widget.api),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -323,6 +332,11 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
               _menuTile(
                 title: 'My Profile',
                 onTap: _navigateToMyProfile,
+              ),
+              const Divider(height: 1, color: Color(0xFFF3F4F6)),
+              _menuTile(
+                title: 'Registrasi Wajah',
+                onTap: _navigateToFaceEnrollment,
               ),
               const Divider(height: 1, color: Color(0xFFF3F4F6)),
               _menuTile(

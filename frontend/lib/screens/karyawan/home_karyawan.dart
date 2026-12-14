@@ -101,16 +101,20 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
                   captureAttendancePhoto(context, action: action))(context);
       if (photo == null || !mounted) return;
 
-      await widget.api.recordAttendance(
+      final result = await widget.api.recordAttendance(
         action,
         photoBytes: await photo.readAsBytes(),
         photoFileName: photo.name,
       );
       if (!mounted) return;
+      final similarity = result['similarity'];
+      final baseMessage = action == 'check-in'
+          ? 'Presensi Masuk Berhasil'
+          : 'Presensi Pulang Berhasil';
       _message(
-        action == 'check-in'
-            ? 'Presensi Masuk Berhasil'
-            : 'Presensi Pulang Berhasil',
+        similarity != null
+            ? '$baseMessage (Kecocokan wajah: $similarity%)'
+            : baseMessage,
       );
       await _load();
     } catch (error) {

@@ -229,7 +229,58 @@ class ApiService {
       '/attendance/$action',
       data: data,
     );
+    final result = _mapData(response.data);
+    if (response.data?['message'] != null && result['message'] == null) {
+      result['message'] = response.data!['message'];
+    }
+    if (response.data?['face_verified'] != null) {
+      result['face_verified'] = response.data!['face_verified'];
+    }
+    if (response.data?['similarity'] != null) {
+      result['similarity'] = response.data!['similarity'];
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>> faceStatus() async {
+    final response = await _dio.get<Map<String, dynamic>>('/face/status');
     return _mapData(response.data);
+  }
+
+  Future<Map<String, dynamic>> enrollFace(
+    List<int> photoBytes, {
+    String? fileName,
+    String pose = 'front',
+  }) async {
+    final resolvedName = fileName == null || fileName.trim().isEmpty
+        ? 'face_${DateTime.now().millisecondsSinceEpoch}.jpg'
+        : fileName;
+    final mediaType = resolvedName.toLowerCase().endsWith('.png')
+        ? MediaType('image', 'png')
+        : MediaType('image', 'jpeg');
+
+    final formData = FormData.fromMap({
+      'pose': pose,
+      'file': MultipartFile.fromBytes(
+        photoBytes,
+        filename: resolvedName,
+        contentType: mediaType,
+      ),
+    });
+
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/face/enroll',
+      data: formData,
+    );
+    final result = _mapData(response.data);
+    if (response.data?['message'] != null && result['message'] == null) {
+      result['message'] = response.data!['message'];
+    }
+    return result;
+  }
+
+  Future<void> removeFaceEnrollment() async {
+    await _dio.delete<Map<String, dynamic>>('/face/enroll');
   }
 
   Future<List<Map<String, dynamic>>> requests() async {

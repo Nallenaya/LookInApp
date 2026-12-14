@@ -10,6 +10,7 @@ import 'package:frontend/providers/auth_provider.dart';
 import 'package:frontend/screens/auth/login_screen.dart';
 import 'package:frontend/screens/hrd/hrd_dashboard.dart';
 import 'package:frontend/screens/karyawan/employee_dashboard.dart';
+import 'package:frontend/screens/shared/face_enrollment_screen.dart';
 import 'package:frontend/services/api_service.dart';
 import 'package:frontend/widgets/camera/attendance_camera_page.dart';
 
@@ -400,9 +401,29 @@ void main() {
     expect(find.text('Papoi'), findsOneWidget);
     expect(find.text('Edit Profil'), findsOneWidget);
   });
+
+  testWidgets('face enrollment screen renders status and pose options', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: FaceEnrollmentScreen(api: _EmployeeDashboardApiStub())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Registrasi Wajah'), findsOneWidget);
+    expect(find.text('Wajah Terdaftar'), findsOneWidget);
+    expect(find.text('Wajah Depan'), findsOneWidget);
+    expect(find.text('Ambil Foto dengan Kamera'), findsOneWidget);
+  });
 }
 
 class _EmployeeDashboardApiStub extends ApiService {
+  @override
+  Future<Map<String, dynamic>> faceStatus() async => {
+    'is_face_registered': true,
+    'face_recognition_enabled': true,
+    'face_enrolled_at': '2026-12-14 14:00:00',
+  };
   @override
   Future<Map<String, dynamic>> profile() async => {
     'name': 'Papoi',
