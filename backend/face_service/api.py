@@ -22,9 +22,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from config import (API_KEY, BASE_DIR, DEEPFACE_DETECTOR, DEEPFACE_MODEL,
-                    PROC_DIR, REPORT_DIR, TEMPLATES_PATH, load_threshold)
+                    PROC_DIR, REPORT_DIR, TEMPLATES_PATH, WEBCAM_DETECTOR,
+                    load_threshold)
 from database import count_photos, get_conn, get_person_name, list_users, log_verification
-from face_utils import FaceDetector, extract_face, list_dataset, load_images, parse_folder
+from face_utils import FaceDetector, extract_face, extract_face_with_box, list_dataset, load_images, parse_folder
 from matching import append_template, best_gallery_match, load_templates, match_score, save_templates
 from model import compute_embedding, compute_embeddings_batch, load_active_embedder, model_fingerprint
 from photo_store import delete_user_photos, save_face
@@ -37,6 +38,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 DETECTOR = FaceDetector(DEEPFACE_DETECTOR)
+LIVE_DETECTOR = DETECTOR if WEBCAM_DETECTOR == DEEPFACE_DETECTOR else FaceDetector(WEBCAM_DETECTOR)
 _INFER_LOCK = threading.Lock()
 _STATE_LOCK = threading.Lock()
 S = {}                      # state model (diganti utuh saat reload)
@@ -304,6 +306,67 @@ def _fail(user_id, reason, thr, predicted=None, score=None, message=None):
     if message:
         out["message"] = message
     return out
+
+
+_DETECT_MESSAGES = {
+    "WAJAH_TIDAK_TERDETEKSI": "Posisikan wajah di dalam bingkai.",
+    "LEBIH_DARI_SATU_WAJAH": "Pastikan hanya satu wajah di dalam bingkai.",
+    "WAJAH_TERLALU_KECIL": "Dekatkan wajah ke dalam bingkai.",
+    "FOTO_BURAM": "Tahan posisi sebentar, gambar masih buram.",
+    "TERLALU_GELAP": "Pencahayaan terlalu gelap.",
+    "TERLALU_TERANG": "Pencahayaan terlalu silau.",
+}
+
+
+@app.post("/detect-face")
+def detect_face(
+    file: Annotated[UploadFile, File()],
+    x_api_key: Annotated[str, Header()] = "",
+):
+    """Deteksi cepat posisi & kualitas wajah di dalam bingkai oval (tanpa log verifikasi)."""
+    _auth(x_api_key)
+    bgr = _read(file)
+    h, w = bgr.shape[:2]
+    with _INFER_LOCK:
+        box, face, reason, _ = extract_face_with_box(LIVE_DETECTOR, bgr)
+
+    if face is None or box is None:
+        return {
+            "aligned": False,
+            "reason": reason,
+            "message": _DETECT_MESSAGES.get(reason, "Posisikan wajah di dalam bingkai."),
+        }
+
+    bx, by, bw, bh = box
+    fw = bw / float(max(w, 1))
+    fh = bh / float(max(h, 1))
+    cx = (bx + bw / 2.0) / float(max(w, 1))
+    cy = (by + bh / 2.0) / float(max(h, 1))
+
+    if fw < 0.20 or fh < 0.24:
+        return {
+            "aligned": False,
+            "reason": "WAJAH_TERLALU_KECIL",
+            "message": "Dekatkan wajah ke dalam bingkai.",
+        }
+    if fw > 0.78 or fh > 0.85:
+        return {
+            "aligned": False,
+            "reason": "FACE_TOO_CLOSE",
+            "message": "Jauhkan wajah sedikit dari bingkai.",
+        }
+    if ((cx - 0.50) / 0.17) ** 2 + ((cy - 0.45) / 0.21) ** 2 > 1.0:
+        return {
+            "aligned": False,
+            "reason": "OFF_CENTER",
+            "message": "Geser wajah tepat ke tengah bingkai.",
+        }
+
+    return {
+        "aligned": True,
+        "reason": "OK",
+        "message": "Wajah tepat di bingkai. Memproses presensi...",
+    }
 
 
 @app.post("/verify")

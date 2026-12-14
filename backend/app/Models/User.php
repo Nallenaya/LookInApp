@@ -61,6 +61,33 @@ class User extends Authenticatable
     }
 
     /**
+     * Resolve URL foto wajah karyawan untuk tampilan web admin tanpa mengubah nilai kolom database.
+     */
+    public function facePhotoUrl(string $column, string $fallbackAsset): string
+    {
+        $path = trim((string) ($this->{$column} ?? ''));
+        if ($path === '') {
+            return asset($fallbackAsset);
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        $normalized = ltrim($path, '/');
+
+        if (str_starts_with($normalized, 'assets/')) {
+            return asset(file_exists(public_path($normalized)) ? $normalized : $fallbackAsset);
+        }
+
+        if (str_starts_with($normalized, 'storage/')) {
+            return asset($normalized);
+        }
+
+        return asset('storage/' . $normalized);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\EmployeeRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class EmployeeRequestController
@@ -41,8 +42,27 @@ class EmployeeRequestController
         ]);
 
         $attachmentPath = null;
+        $attachmentOriginalName = null;
+        $attachmentSize = null;
+
         if ($request->hasFile('attachment')) {
-            $attachmentPath = $request->file('attachment')->store('attachments', 'public');
+            $file = $request->file('attachment');
+            $attachmentOriginalName = $file->getClientOriginalName();
+            $attachmentSize = $file->getSize();
+
+            $baseName = pathinfo($attachmentOriginalName, PATHINFO_FILENAME);
+            $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+            $safeName = Str::slug($baseName) ?: 'lampiran';
+            $storedFilename = sprintf(
+                '%s_%d_%s_%s.%s',
+                $safeName,
+                $request->user()->id,
+                now()->format('YmdHis'),
+                Str::lower(Str::random(4)),
+                $extension
+            );
+
+            $attachmentPath = $file->storeAs('attachments', $storedFilename, 'public');
         }
 
         if ($validated['type'] !== 'lembur') {
@@ -54,6 +74,8 @@ class EmployeeRequestController
         $employeeRequest = EmployeeRequest::create([
             ...$validated,
             'attachment' => $attachmentPath,
+            'attachment_original_name' => $attachmentOriginalName,
+            'attachment_size' => $attachmentSize,
             'user_id' => $request->user()->id,
         ]);
 

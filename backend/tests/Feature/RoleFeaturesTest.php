@@ -262,6 +262,9 @@ class RoleFeaturesTest extends TestCase
         ], ['Accept' => 'application/json'])->assertCreated();
 
         $this->assertNotNull($response->json('data.attachment'));
+        $this->assertStringContainsString('surat-izin', (string) $response->json('data.attachment'));
+        $this->assertSame('surat_izin.pdf', $response->json('data.attachment_original_name'));
+        $this->assertGreaterThan(0, (int) $response->json('data.attachment_size'));
         $this->assertNotNull($response->json('data.attachment_url'));
         Storage::disk('public')->assertExists($response->json('data.attachment'));
     }

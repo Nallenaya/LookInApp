@@ -207,6 +207,31 @@ class ApiService {
     return _mapData(response.data);
   }
 
+  Future<Map<String, dynamic>> detectAttendanceFace({
+    required List<int> photoBytes,
+    String? photoFileName,
+  }) async {
+    final data = FormData.fromMap({
+      'foto': MultipartFile.fromBytes(
+        photoBytes,
+        filename: photoFileName == null || photoFileName.trim().isEmpty
+            ? 'frame_${DateTime.now().millisecondsSinceEpoch}.jpg'
+            : photoFileName,
+        contentType: MediaType('image', 'jpeg'),
+      ),
+    });
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/attendance/face-detect',
+      data: data,
+    );
+    final body = response.data ?? const <String, dynamic>{};
+    return {
+      'aligned': body['aligned'] == true,
+      'reason': body['reason']?.toString() ?? '',
+      'message': body['message']?.toString() ?? '',
+    };
+  }
+
   Future<Map<String, dynamic>> recordAttendance(
     String action, {
     List<int>? photoBytes,

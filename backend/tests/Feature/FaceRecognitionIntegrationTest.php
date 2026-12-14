@@ -181,6 +181,40 @@ class FaceRecognitionIntegrationTest extends TestCase
         $this->assertDatabaseCount('presensis', 0);
     }
 
+    public function test_face_detect_returns_alignment_status_from_deepface_service(): void
+    {
+        Http::fake([
+            'http://127.0.0.1:8001/detect-face' => Http::sequence()
+                ->push([
+                    'aligned' => false,
+                    'reason' => 'OFF_CENTER',
+                    'message' => 'Geser wajah tepat ke tengah bingkai.',
+                ], 200)
+                ->push([
+                    'aligned' => true,
+                    'reason' => 'OK',
+                    'message' => 'Wajah tepat di bingkai. Memproses presensi...',
+                ], 200),
+        ]);
+
+        $employee = $this->makeUser('karyawan');
+        Sanctum::actingAs($employee);
+
+        $this->post('/api/attendance/face-detect', [
+            'foto' => UploadedFile::fake()->image('frame1.jpg', 320, 320),
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('aligned', false)
+            ->assertJsonPath('reason', 'OFF_CENTER');
+
+        $this->post('/api/attendance/face-detect', [
+            'foto' => UploadedFile::fake()->image('frame2.jpg', 320, 320),
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('aligned', true)
+            ->assertJsonPath('reason', 'OK');
+    }
+
     private function makeUser(string $role): User
     {
         return User::create([

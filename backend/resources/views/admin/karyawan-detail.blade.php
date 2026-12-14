@@ -362,7 +362,7 @@
                 <!-- 1. Depan -->
                 <div class="face-card">
                     <div class="face-photo-wrapper">
-                        <img id="imgDepan" src="{{ $employee->face_depan ? asset($employee->face_depan) : asset('assets/design/face-depan.png') }}" alt="Foto Depan">
+                        <img id="imgDepan" src="{{ $employee->facePhotoUrl('face_depan', 'assets/design/face-depan.png') }}" alt="Foto Depan">
                     </div>
                     <div class="face-photo-title">Foto Depan</div>
                     <div class="face-status-badge">Terdaftar</div>
@@ -373,7 +373,7 @@
                 <!-- 2. Samping Kiri -->
                 <div class="face-card">
                     <div class="face-photo-wrapper">
-                        <img id="imgKiri" src="{{ $employee->face_samping_kiri ? asset($employee->face_samping_kiri) : asset('assets/design/face-kiri.png') }}" alt="Samping Kiri">
+                        <img id="imgKiri" src="{{ $employee->facePhotoUrl('face_samping_kiri', 'assets/design/face-kiri.png') }}" alt="Samping Kiri">
                     </div>
                     <div class="face-photo-title">Samping Kiri</div>
                     <div class="face-status-badge">Terdaftar</div>
@@ -384,7 +384,7 @@
                 <!-- 3. Samping Kanan -->
                 <div class="face-card">
                     <div class="face-photo-wrapper">
-                        <img id="imgKanan" src="{{ $employee->face_samping_kanan ? asset($employee->face_samping_kanan) : asset('assets/design/face-kanan.png') }}" alt="Samping Kanan">
+                        <img id="imgKanan" src="{{ $employee->facePhotoUrl('face_samping_kanan', 'assets/design/face-kanan.png') }}" alt="Samping Kanan">
                     </div>
                     <div class="face-photo-title">Samping Kanan</div>
                     <div class="face-status-badge">Terdaftar</div>
@@ -395,7 +395,7 @@
                 <!-- 4. Sedikit Menunduk -->
                 <div class="face-card">
                     <div class="face-photo-wrapper">
-                        <img id="imgMenunduk" src="{{ $employee->face_menunduk ? asset($employee->face_menunduk) : asset('assets/design/face-menunduk.png') }}" alt="Sedikit Menunduk">
+                        <img id="imgMenunduk" src="{{ $employee->facePhotoUrl('face_menunduk', 'assets/design/face-menunduk.png') }}" alt="Sedikit Menunduk">
                     </div>
                     <div class="face-photo-title">Sedikit Menunduk</div>
                     <div class="face-status-badge">Terdaftar</div>
@@ -406,7 +406,7 @@
                 <!-- 5. Sedikit Menengadah -->
                 <div class="face-card">
                     <div class="face-photo-wrapper">
-                        <img id="imgMenengadah" src="{{ $employee->face_menengadah ? asset($employee->face_menengadah) : asset('assets/design/face-menengadah.png') }}" alt="Sedikit Mengadah">
+                        <img id="imgMenengadah" src="{{ $employee->facePhotoUrl('face_menengadah', 'assets/design/face-menengadah.png') }}" alt="Sedikit Mengadah">
                     </div>
                     <div class="face-photo-title">Sedikit Mengadah</div>
                     <div class="face-status-badge">Terdaftar</div>

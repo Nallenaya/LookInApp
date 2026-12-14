@@ -4,6 +4,26 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 
+/// Mengambil nama berkas lampiran untuk ditampilkan ke HRD, memprioritaskan
+/// `attachment_original_name` agar tidak menampilkan nama hash storage.
+String resolveRequestDocumentName(Map<String, dynamic> item) {
+  final originalName = item['attachment_original_name']?.toString().trim();
+  if (originalName != null && originalName.isNotEmpty) {
+    return originalName;
+  }
+  final attachment = item['attachment']?.toString().trim();
+  if (attachment != null && attachment.isNotEmpty) {
+    return attachment.split(RegExp(r'[\\/]')).last;
+  }
+  final type = item['type']?.toString() ?? '';
+  return switch (type) {
+    'sakit' => 'surat_dokter.pdf',
+    'lembur' => 'surat_perintah_lembur.pdf',
+    'izin' => 'surat_izin.pdf',
+    _ => 'surat_cuti.pdf',
+  };
+}
+
 class DetailPengajuanScreen extends StatefulWidget {
   const DetailPengajuanScreen({
     super.key,
@@ -48,11 +68,15 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
       return;
     }
 
-    final lower = fileName.toLowerCase();
-    final isImage = lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.png') ||
-        lower.endsWith('.webp');
+    final lowerName = fileName.toLowerCase();
+    final lowerUrl = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
+    final isImage = [lowerName, lowerUrl].any(
+      (target) =>
+          target.endsWith('.jpg') ||
+          target.endsWith('.jpeg') ||
+          target.endsWith('.png') ||
+          target.endsWith('.webp'),
+    );
 
     if (isImage) {
       showDialog(
@@ -197,13 +221,7 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
 
     final attachment = item['attachment']?.toString();
     final hasAttachment = attachment != null && attachment.trim().isNotEmpty;
-    final documentName = hasAttachment
-        ? attachment.split(RegExp(r'[\\/]')).last
-        : (type == 'sakit'
-            ? 'surat_dokter.pdf'
-            : (type == 'lembur'
-                ? 'surat_perintah_lembur.pdf'
-                : (type == 'izin' ? 'surat_izin.pdf' : 'surat_cuti.pdf')));
+    final documentName = resolveRequestDocumentName(item);
 
     final rawUrl = item['attachment_url']?.toString() ??
         (hasAttachment

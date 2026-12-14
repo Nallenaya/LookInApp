@@ -39,6 +39,34 @@ class PresensiController
         return response()->json(['data' => $attendance]);
     }
 
+    public function detectFace(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'foto' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:4096'],
+        ]);
+
+        if (! (bool) config('services.face_recognition.enabled')
+            || ! ($this->faceProvider instanceof DeepFaceRecognitionProvider)) {
+            return response()->json([
+                'aligned' => true,
+                'reason' => 'OK',
+                'message' => 'Wajah siap diproses.',
+            ]);
+        }
+
+        try {
+            $result = $this->faceProvider->detectFace($validated['foto']);
+        } catch (FaceRecognitionException $exception) {
+            return response()->json([
+                'aligned' => false,
+                'reason' => 'SERVICE_UNAVAILABLE',
+                'message' => $exception->getMessage(),
+            ], 503);
+        }
+
+        return response()->json($result);
+    }
+
     public function checkIn(Request $request)
     {
         $faceEnabled = (bool) config('services.face_recognition.enabled');

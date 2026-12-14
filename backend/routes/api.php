@@ -26,6 +26,7 @@ Route::middleware(['auth:sanctum', 'role:hrd,karyawan'])->group(function () {
     Route::get('/hrd/dashboard', HrdDashboardController::class)
         ->middleware('role:hrd');
     Route::get('/attendance', [PresensiController::class, 'index']);
+    Route::post('/attendance/face-detect', [PresensiController::class, 'detectFace']);
     Route::post('/attendance/check-in', [PresensiController::class, 'checkIn']);
     Route::post('/attendance/start-break', [PresensiController::class, 'startBreak']);
     Route::post('/attendance/stop-break', [PresensiController::class, 'stopBreak']);

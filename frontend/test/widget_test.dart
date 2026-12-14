@@ -369,6 +369,36 @@ void main() {
     },
   );
 
+  testWidgets(
+    'auto-verify attendance camera hides manual photo buttons and shows frame status',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AttendanceCameraPage(
+            action: 'check-in',
+            preview: const ColoredBox(color: Colors.black),
+            cameraReady: true,
+            photoCaptured: false,
+            autoVerify: true,
+            phase: AttendanceCameraPhase.scanning,
+            statusMessage: 'Geser wajah tepat ke tengah bingkai.',
+            needsAdjustment: true,
+            onClose: () {},
+            onCapture: () {},
+            onRetake: () {},
+            onAccept: () {},
+            onRetryCamera: () {},
+          ),
+        ),
+      );
+
+      expect(find.text('VERIFIKASI WAJAH'), findsOneWidget);
+      expect(find.text('Geser wajah tepat ke tengah bingkai.'), findsOneWidget);
+      expect(find.text('Ambil foto'), findsNothing);
+      expect(find.text('Gunakan foto'), findsNothing);
+    },
+  );
+
   testWidgets('employee dashboard uses the four role-specific screens', (
     WidgetTester tester,
   ) async {

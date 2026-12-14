@@ -273,13 +273,7 @@ class _HrdApprovalsPanelState extends State<HrdApprovalsPanel> {
 
     final attachment = item['attachment']?.toString();
     final hasDocument = attachment != null && attachment.isNotEmpty;
-    final documentName = hasDocument
-        ? attachment.split(RegExp(r'[\\/]')).last
-        : (type == 'sakit'
-            ? 'surat_dokter.pdf'
-            : (type == 'lembur'
-                ? 'surat_perintah_lembur.pdf'
-                : (type == 'izin' ? 'surat_izin.pdf' : 'surat_cuti.pdf')));
+    final documentName = resolveRequestDocumentName(item);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

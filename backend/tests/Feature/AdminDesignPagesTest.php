@@ -144,6 +144,7 @@ class AdminDesignPagesTest extends TestCase
             'password' => 'password123',
             'role' => 'karyawan',
             'is_active' => true,
+            'face_depan' => 'faces/depan_test.jpg',
         ]);
 
         // List
@@ -159,7 +160,8 @@ class AdminDesignPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Mochammad Elang')
             ->assertSee('Data Wajah Terdaftar')
-            ->assertSee('Foto Depan');
+            ->assertSee('Foto Depan')
+            ->assertSee('storage/faces/depan_test.jpg');
 
         // Update
         $this->actingAs($this->admin)

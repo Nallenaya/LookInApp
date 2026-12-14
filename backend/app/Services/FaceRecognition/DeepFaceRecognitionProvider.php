@@ -125,6 +125,54 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
         return $data;
     }
 
+    /**
+     * @return array{aligned: bool, reason: string, message: string}
+     */
+    public function detectFace(UploadedFile $image): array
+    {
+        try {
+            $response = $this->request(timeoutSeconds: 6)
+                ->attach('file', $image->get(), $image->getClientOriginalName() ?: 'frame.jpg')
+                ->post('/detect-face');
+        } catch (Throwable $exception) {
+            throw new FaceRecognitionException(
+                'Layanan pengenalan wajah tidak dapat dihubungi. Pastikan server face_service aktif.',
+                previous: $exception
+            );
+        }
+
+        if ($response->status() === 404) {
+            return [
+                'aligned' => true,
+                'reason' => 'FALLBACK',
+                'message' => 'Memproses presensi...',
+            ];
+        }
+
+        if ($response->serverError()) {
+            throw new FaceRecognitionException(
+                $response->json('message') ?? 'Layanan pengenalan wajah sedang mengalami gangguan.'
+            );
+        }
+
+        if (! $response->successful()) {
+            throw new FaceRecognitionException(
+                $response->json('detail') ?? $response->json('message') ?? 'Gagal mendeteksi wajah.'
+            );
+        }
+
+        $data = $response->json();
+        if (! is_array($data)) {
+            throw new FaceRecognitionException('Respons deteksi wajah tidak valid.');
+        }
+
+        return [
+            'aligned' => (bool) ($data['aligned'] ?? false),
+            'reason' => (string) ($data['reason'] ?? ''),
+            'message' => (string) ($data['message'] ?? 'Posisikan wajah di dalam bingkai.'),
+        ];
+    }
+
     public function verify(User $user, UploadedFile $image): bool
     {
         $this->lastVerificationResult = null;
@@ -223,10 +271,10 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
         }
     }
 
-    private function request(): PendingRequest
+    private function request(?int $timeoutSeconds = null): PendingRequest
     {
         $url = (string) config('services.face_recognition.url', 'http://127.0.0.1:8001');
-        $timeout = (int) config('services.face_recognition.timeout', 20);
+        $timeout = $timeoutSeconds ?? (int) config('services.face_recognition.timeout', 20);
         $apiKey = (string) config('services.face_recognition.api_key', '');
 
         $client = Http::baseUrl($url)

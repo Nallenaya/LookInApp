@@ -95,18 +95,31 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
   Future<void> _record(String action) async {
     setState(() => _saving = true);
     try {
-      final photo =
-          await (widget.capturePhoto ??
-              (context) =>
-                  captureAttendancePhoto(context, action: action))(context);
-      if (photo == null || !mounted) return;
-
-      final result = await widget.api.recordAttendance(
-        action,
-        photoBytes: await photo.readAsBytes(),
-        photoFileName: photo.name,
-      );
-      if (!mounted) return;
+      final Map<String, dynamic>? result;
+      if (widget.capturePhoto != null) {
+        final photo = await widget.capturePhoto!(context);
+        if (photo == null || !mounted) return;
+        result = await widget.api.recordAttendance(
+          action,
+          photoBytes: await photo.readAsBytes(),
+          photoFileName: photo.name,
+        );
+      } else {
+        result = await captureAndVerifyAttendance(
+          context,
+          action: action,
+          onCheckFace: (bytes, fileName) => widget.api.detectAttendanceFace(
+            photoBytes: bytes,
+            photoFileName: fileName,
+          ),
+          onSubmitAttendance: (bytes, fileName) => widget.api.recordAttendance(
+            action,
+            photoBytes: bytes,
+            photoFileName: fileName,
+          ),
+        );
+      }
+      if (result == null || !mounted) return;
       final similarity = result['similarity'];
       final baseMessage = action == 'check-in'
           ? 'Presensi Masuk Berhasil'
