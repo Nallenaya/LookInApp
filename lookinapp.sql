@@ -141,7 +141,8 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (11, '2026_11_01_010000_remove_face_enrollment_from_users_table', 1),
 (12, '2026_11_02_220000_add_employee_profile_and_break_columns', 1),
 (13, '2026_11_14_110000_add_attachment_to_employee_requests_table', 1),
-(14, '2026_11_14_120000_add_face_recognition_and_attachment_meta', 1);
+(14, '2026_11_14_120000_add_face_recognition_and_attachment_meta', 1),
+(15, '2026_12_14_000000_create_face_service_tables', 1);
 
 -- --------------------------------------------------------
 
@@ -409,6 +410,69 @@ INSERT INTO `employee_requests` (`id`, `user_id`, `type`, `start_date`, `end_dat
 (7, 3, 'sakit', '2026-11-04', '2026-11-05', NULL, NULL, 'Flu dan demam tinggi', 'attachments/surat_sakit_puskesmas.pdf', 'Surat_Sakit_Puskesmas.pdf', 198000, 'approved', 2, '2026-11-04 02:00:00', 'Disetujui, istirahat cukup.', '2026-11-03 23:40:00', '2026-11-04 02:00:00'),
 (8, 3, 'cuti', '2026-11-14', '2026-11-16', NULL, NULL, 'iyaa', 'attachments/surat_dokter_sample.pdf', 'Surat_Keterangan_Dokter_sample.pdf', 256120, 'pending', NULL, NULL, NULL, '2026-11-14 04:55:00', '2026-11-14 04:55:00'),
 (9, 3, 'izin', '2026-11-14', '2026-11-16', NULL, NULL, 'cihuy', 'attachments/surat_izin_keperluan_mendesak.pdf', 'Surat_Izin_Keperluan_Mendesak.pdf', 189400, 'pending', NULL, NULL, NULL, '2026-11-14 04:34:00', '2026-11-14 04:34:00');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `face_photos` (face_service)
+--
+
+DROP TABLE IF EXISTS `face_photos`;
+CREATE TABLE `face_photos` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` bigint UNSIGNED NOT NULL,
+  `person_name` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pose` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'front',
+  `image_path` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quality_score` float DEFAULT NULL,
+  `source` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'dataset',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_fp_user` (`user_id`),
+  UNIQUE KEY `uq_fp_path` (`image_path`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `face_models` (face_service)
+--
+
+DROP TABLE IF EXISTS `face_models`;
+CREATE TABLE `face_models` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `model_version` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `arch` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `num_classes` int NOT NULL,
+  `label_map` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
+  `val_acc` float DEFAULT NULL,
+  `test_acc` float DEFAULT NULL,
+  `threshold` float DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `face_verification_logs` (face_service)
+--
+
+DROP TABLE IF EXISTS `face_verification_logs`;
+CREATE TABLE `face_verification_logs` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` bigint UNSIGNED NOT NULL,
+  `predicted_user_id` bigint UNSIGNED DEFAULT NULL,
+  `score` float DEFAULT NULL,
+  `threshold` float DEFAULT NULL,
+  `matched` tinyint(1) NOT NULL DEFAULT '0',
+  `reason` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'OK',
+  `source` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'api',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_fvl_user` (`user_id`),
+  KEY `idx_fvl_time` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
