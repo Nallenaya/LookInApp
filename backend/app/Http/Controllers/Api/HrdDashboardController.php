@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\AttendanceSession;
 use App\Models\EmployeeRequest;
 use App\Models\Presensi;
 use App\Models\User;
@@ -41,10 +42,13 @@ class HrdDashboardController
             ->distinct('user_id')
             ->count('user_id');
 
+        $session = AttendanceSession::current();
+        $checkInEnd = AttendanceSession::normalizeTime((string) $session->check_in_end);
+
         $todayAttendance = Presensi::query()
             ->whereDate('tanggal', $statusDate)
             ->whereIn('user_id', $employeeIds)
-            ->get(['user_id', 'jam_masuk'])
+            ->get(['user_id', 'jam_masuk', 'jam_pulang', 'is_late', 'late_minutes', 'is_overtime', 'overtime_minutes', 'check_in_status', 'check_out_status'])
             ->keyBy('user_id');
 
         $todayRequests = EmployeeRequest::query()
@@ -60,9 +64,12 @@ class HrdDashboardController
             ->unique('user_id')
             ->keyBy('user_id');
 
-        $employeeStatuses = $employeeList->map(function (User $employee) use ($todayAttendance, $todayRequests) {
+        $employeeStatuses = $employeeList->map(function (User $employee) use ($todayAttendance, $todayRequests, $checkInEnd) {
             $attendance = $todayAttendance->get($employee->id);
             $activeRequest = $todayRequests->get($employee->id);
+            $isLate = $attendance
+                ? ($attendance->check_in_status !== null ? (bool) $attendance->is_late : ($attendance->jam_masuk > $checkInEnd))
+                : false;
 
             return [
                 'id' => $employee->id,
@@ -73,16 +80,22 @@ class HrdDashboardController
                 'division' => $employee->division,
                 'position' => $employee->position,
                 'status' => $attendance
-                    ? 'hadir'
+                    ? ($isLate ? 'terlambat' : 'hadir')
                     : ($activeRequest?->type ?? 'alpa'),
                 'jam_masuk' => $attendance?->jam_masuk,
+                'jam_pulang' => $attendance?->jam_pulang,
+                'is_late' => $isLate,
+                'late_minutes' => (int) ($attendance?->late_minutes ?? 0),
+                'is_overtime' => (bool) ($attendance?->is_overtime ?? false),
+                'overtime_minutes' => (int) ($attendance?->overtime_minutes ?? 0),
             ];
         })->sortBy(fn (array $employee) => match ($employee['status']) {
             'hadir' => 0,
-            'cuti' => 1,
-            'sakit' => 2,
-            'izin' => 3,
-            default => 4,
+            'terlambat' => 1,
+            'cuti' => 2,
+            'sakit' => 3,
+            'izin' => 4,
+            default => 5,
         })->values();
 
         $employeeRequests = EmployeeRequest::query()
@@ -146,6 +159,7 @@ class HrdDashboardController
                     'monthly_request_count' => (clone $employeeRequests)
                         ->whereBetween('created_at', [$monthStart, $monthEnd])
                         ->count(),
+                    'attendance_session' => $session->toApiArray(),
                 ],
                 'notifications' => $notifications,
                 'employee_statuses' => $employeeStatuses,

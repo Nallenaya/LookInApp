@@ -7,7 +7,6 @@ import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/camera/attendance_camera_capture.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/employee_avatar.dart';
 
 class EmployeeHomePanel extends StatefulWidget {
   const EmployeeHomePanel({
@@ -17,6 +16,7 @@ class EmployeeHomePanel extends StatefulWidget {
     this.capturePhoto,
     this.isActive = true,
     this.avatarVersion = 0,
+    this.onAvatarTap,
   });
 
   final ApiService api;
@@ -24,6 +24,7 @@ class EmployeeHomePanel extends StatefulWidget {
   final Future<XFile?> Function(BuildContext context)? capturePhoto;
   final bool isActive;
   final int avatarVersion;
+  final VoidCallback? onAvatarTap;
 
   @override
   State<EmployeeHomePanel> createState() => _EmployeeHomePanelState();
@@ -34,6 +35,7 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
   Timer? _clockTimer;
   Map<String, dynamic> _profile = {};
   Map<String, dynamic>? _todayAttendance;
+  Map<String, dynamic>? _todayLeave;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -78,10 +80,12 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
             record?['tanggal']?.toString().startsWith(todayKey) ?? false,
         orElse: () => null,
       );
+      final todayLeave = widget.api.lastAttendanceLeaveDays[todayKey];
       if (!mounted) return;
       setState(() {
         _profile = profile;
         _todayAttendance = today;
+        _todayLeave = todayLeave;
         _now = now;
       });
     } catch (error) {
@@ -93,6 +97,26 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
   }
 
   Future<void> _record(String action) async {
+    final hasCheckedIn = _todayAttendance != null;
+    final hasCheckedOut =
+        _todayAttendance != null && _todayAttendance!['jam_pulang'] != null;
+
+    if (action == 'check-in') {
+      if (hasCheckedIn) return;
+      if (_todayLeave != null) {
+        final label = (_todayLeave?['label']?.toString() ?? 'izin').toLowerCase();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Anda sedang berstatus $label (disetujui HRD) hari ini.',
+            ),
+          ),
+        );
+        return;
+      }
+    } else if (action == 'check-out' && (!hasCheckedIn || hasCheckedOut)) {
+      return;
+    }
     setState(() => _saving = true);
     try {
       final Map<String, dynamic>? result;
@@ -173,13 +197,18 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
     final branch = _profile['branch']?.toString() ?? 'Kantor Yogyakarta';
 
     final attendance = _todayAttendance;
+    final todayLeave = _todayLeave;
     final hasCheckedIn = attendance != null;
     final hasCheckedOut =
         attendance != null && attendance['jam_pulang'] != null;
+    final canClockIn = !_saving && !hasCheckedIn && todayLeave == null;
+    final canClockOut = !_saving && hasCheckedIn && !hasCheckedOut;
 
     final inTime = hasCheckedIn
         ? _formatTimeDisplay(attendance['jam_masuk']?.toString())
-        : '06:50 AM';
+        : (todayLeave != null
+              ? '${todayLeave['label'] ?? 'Izin'} (Disetujui)'
+              : '--:--');
     final outTime = hasCheckedOut
         ? _formatTimeDisplay(attendance['jam_pulang']?.toString())
         : '--:--';
@@ -190,54 +219,35 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          // Top LookIn Logo
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: LookInLogo(),
-            ),
+          // Top LookIn Logo & Profile Avatar
+          HrdTopBar(
+            showAvatar: true,
+            api: widget.api,
+            profile: _profile,
+            onAvatarTap: widget.onAvatarTap,
           ),
+          const SizedBox(height: 12),
 
           // User Greeting Row
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.white,
-                child: ClipOval(
-                  child: EmployeeAvatarImage(
-                    api: widget.api,
-                    profile: _profile,
-                    name: name,
-                    size: 52,
-                  ),
+              Text(
+                '${_greeting(_now.hour)}, $name',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: HrdTheme.primaryBlue,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${_greeting(_now.hour)}, $name',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: HrdTheme.primaryBlue,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      position,
-                      style: const TextStyle(
-                        color: HrdTheme.textGrey,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 2),
+              Text(
+                position,
+                style: const TextStyle(
+                  color: HrdTheme.textGrey,
+                  fontSize: 13,
                 ),
               ),
             ],
@@ -301,6 +311,7 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
                   iconBg: const Color(0xFFD1FAE5),
                   label: 'Clock In',
                   isLoading: _saving,
+                  enabled: canClockIn,
                   onTap: () => _record('check-in'),
                 ),
               ),
@@ -312,6 +323,7 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
                   iconBg: const Color(0xFFFEE2E2),
                   label: 'Clock Out',
                   isLoading: _saving,
+                  enabled: canClockOut,
                   onTap: () => _record('check-out'),
                 ),
               ),
@@ -359,6 +371,37 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
           const SizedBox(height: 10),
 
           // Aktivitas Card
+          if (!hasCheckedIn && todayLeave != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.event_available,
+                    color: HrdTheme.primaryBlue,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Status hari ini: ${todayLeave['label'] ?? 'Izin'} (Disetujui HRD)'
+                      '${(todayLeave['reason']?.toString().trim().isNotEmpty ?? false) ? ' — ${todayLeave['reason']}' : ''}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: HrdTheme.primaryBlue,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Container(
             decoration: BoxDecoration(
               color: Colors.white,
@@ -384,25 +427,53 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Jam Masuk',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: HrdTheme.textGrey,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Jam Masuk',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: HrdTheme.textGrey,
+                            ),
                           ),
-                        ),
-                        Text(
-                          inTime,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0066FF),
+                          Row(
+                            children: [
+                              Text(
+                                inTime,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0066FF),
+                                ),
+                              ),
+                              if (hasCheckedIn &&
+                                  attendance['is_late'] == true) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF3E0),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    'Telat ${attendance['late_minutes'] ?? 0}m',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFE65100),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -423,25 +494,53 @@ class _EmployeeHomePanelState extends State<EmployeeHomePanel> {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Jam Pulang',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: HrdTheme.textGrey,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Jam Pulang',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: HrdTheme.textGrey,
+                            ),
                           ),
-                        ),
-                        Text(
-                          outTime,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0066FF),
+                          Row(
+                            children: [
+                              Text(
+                                outTime,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0066FF),
+                                ),
+                              ),
+                              if (hasCheckedOut &&
+                                  attendance['is_overtime'] == true) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEDE9FE),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    'Lembur ${attendance['overtime_minutes'] ?? 0}m',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF5B21B6),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -461,6 +560,7 @@ class _ClockActionButton extends StatelessWidget {
     required this.iconBg,
     required this.label,
     required this.isLoading,
+    required this.enabled,
     required this.onTap,
   });
 
@@ -469,44 +569,55 @@ class _ClockActionButton extends StatelessWidget {
   final Color iconBg;
   final String label;
   final bool isLoading;
+  final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: HrdTheme.cardShadow,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: isLoading ? null : onTap,
+    final activeBg = enabled ? Colors.white : const Color(0xFFF3F4F6);
+    final activeIconBg = enabled ? iconBg : const Color(0xFFE5E7EB);
+    final activeIconColor = enabled ? iconColor : const Color(0xFF9CA3AF);
+    final activeLabelColor =
+        enabled ? const Color(0xFF8B2500) : const Color(0xFF9CA3AF);
+
+    return Semantics(
+      button: true,
+      enabled: enabled && !isLoading,
+      child: Container(
+        decoration: BoxDecoration(
+          color: activeBg,
           borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Column(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: iconBg,
-                    shape: BoxShape.circle,
+          boxShadow: enabled ? HrdTheme.cardShadow : const [],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: isLoading || !enabled ? null : onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Column(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: activeIconBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: activeIconColor, size: 28),
                   ),
-                  child: Icon(icon, color: iconColor, size: 28),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF8B2500),
+                  const SizedBox(height: 10),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: activeLabelColor,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

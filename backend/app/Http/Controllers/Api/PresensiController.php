@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Contracts\FaceRecognition\FaceRecognitionProvider;
+use App\Models\AttendanceSession;
+use App\Models\EmployeeRequest;
 use App\Models\FaceRecognitionLog;
 use App\Models\Presensi;
 use App\Models\User;
@@ -26,17 +28,56 @@ class PresensiController
             'month' => ['nullable', 'date_format:Y-m'],
         ]);
         $month = Carbon::createFromFormat('Y-m', $validated['month'] ?? now()->format('Y-m'));
+        $monthStart = $month->copy()->startOfMonth();
+        $monthEnd = $month->copy()->endOfMonth();
 
         $attendance = Presensi::query()
             ->where('user_id', Auth::id())
             ->whereBetween('tanggal', [
-                $month->copy()->startOfMonth()->toDateString(),
-                $month->copy()->endOfMonth()->toDateString(),
+                $monthStart->toDateString(),
+                $monthEnd->toDateString(),
             ])
             ->orderByDesc('tanggal')
             ->get();
 
-        return response()->json(['data' => $attendance]);
+        $approvedRequests = EmployeeRequest::query()
+            ->where('user_id', Auth::id())
+            ->where('status', 'approved')
+            ->whereIn('type', ['cuti', 'izin', 'sakit'])
+            ->whereDate('start_date', '<=', $monthEnd->toDateString())
+            ->where(fn ($query) => $query
+                ->whereNull('end_date')
+                ->orWhereDate('end_date', '>=', $monthStart->toDateString()))
+            ->orderByRaw("CASE type WHEN 'sakit' THEN 1 WHEN 'izin' THEN 2 ELSE 3 END")
+            ->get(['id', 'type', 'start_date', 'end_date', 'reason']);
+
+        $leaveDays = [];
+        foreach ($approvedRequests as $req) {
+            $cursor = Carbon::parse($req->start_date)->startOfDay()->max($monthStart->copy()->startOfDay());
+            $last = Carbon::parse($req->end_date ?? $req->start_date)->startOfDay()->min($monthEnd->copy()->startOfDay());
+            while ($cursor->lte($last)) {
+                $key = $cursor->toDateString();
+                if (! isset($leaveDays[$key])) {
+                    $leaveDays[$key] = [
+                        'request_id' => $req->id,
+                        'type' => $req->type,
+                        'label' => match ($req->type) {
+                            'sakit' => 'Sakit',
+                            'cuti' => 'Cuti',
+                            default => 'Izin',
+                        },
+                        'reason' => $req->reason,
+                    ];
+                }
+                $cursor->addDay();
+            }
+        }
+
+        return response()->json([
+            'data' => $attendance,
+            'leave_days' => (object) $leaveDays,
+            'session' => AttendanceSession::current()->toApiArray(),
+        ]);
     }
 
     public function detectFace(Request $request): JsonResponse
@@ -83,6 +124,28 @@ class PresensiController
         $user = Auth::user();
         $hariIni = Carbon::today()->toDateString();
 
+        $activeLeave = EmployeeRequest::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'approved')
+            ->whereIn('type', ['cuti', 'izin', 'sakit'])
+            ->whereDate('start_date', '<=', $hariIni)
+            ->where(fn ($query) => $query
+                ->whereNull('end_date')
+                ->orWhereDate('end_date', '>=', $hariIni))
+            ->first();
+
+        if ($activeLeave) {
+            $label = match ($activeLeave->type) {
+                'cuti' => 'cuti',
+                'sakit' => 'sakit',
+                default => 'izin',
+            };
+
+            return response()->json([
+                'message' => "Anda sedang dalam status {$label} yang disetujui pada hari ini sehingga tidak perlu Clock In.",
+            ], 422);
+        }
+
         if (Presensi::where('user_id', $user->id)->where('tanggal', $hariIni)->exists()) {
             return response()->json(['message' => 'Anda sudah melakukan Check In hari ini.'], 409);
         }
@@ -94,14 +157,22 @@ class PresensiController
 
         $fotoPath = ($validated['foto'] ?? null)?->store('presensi', 'public');
 
+        $now = Carbon::now();
+        $session = AttendanceSession::current();
+        $checkInEval = $session->evaluateCheckIn($now);
+
         $presensi = Presensi::create([
             'user_id' => $user->id,
+            'attendance_session_id' => $session->exists ? $session->id : null,
             'tanggal' => $hariIni,
-            'jam_masuk' => Carbon::now()->toTimeString(),
+            'jam_masuk' => $now->toTimeString(),
             'foto_masuk' => $fotoPath,
             'similarity_masuk' => $verification['similarity'],
             'device_info' => $request->userAgent(),
             'status' => 'bekerja',
+            'is_late' => $checkInEval['is_late'],
+            'late_minutes' => $checkInEval['late_minutes'],
+            'check_in_status' => $checkInEval['check_in_status'],
         ]);
 
         if ($verification['verified'] === true) {
@@ -119,10 +190,16 @@ class PresensiController
         }
 
         return response()->json([
-            'message' => 'Check In berhasil',
+            'message' => $checkInEval['is_late']
+                ? "Check In berhasil (Terlambat {$checkInEval['late_minutes']} menit)"
+                : 'Check In berhasil',
             'data' => $presensi,
             'face_verified' => $verification['verified'] === true,
             'similarity' => $verification['similarity'],
+            'is_late' => $checkInEval['is_late'],
+            'late_minutes' => $checkInEval['late_minutes'],
+            'check_in_status' => $checkInEval['check_in_status'],
+            'session' => $session->toApiArray(),
         ], 201);
     }
 
@@ -161,12 +238,20 @@ class PresensiController
 
         $fotoPath = ($validated['foto'] ?? null)?->store('presensi', 'public');
 
+        $now = Carbon::now();
+        $session = AttendanceSession::current();
+        $checkOutEval = $session->evaluateCheckOut($now);
+
         $presensi->update([
-            'jam_pulang' => Carbon::now()->toTimeString(),
+            'attendance_session_id' => $presensi->attendance_session_id ?? ($session->exists ? $session->id : null),
+            'jam_pulang' => $now->toTimeString(),
             'foto_pulang' => $fotoPath,
             'similarity_pulang' => $verification['similarity'],
             'device_info' => $request->userAgent() ?: $presensi->device_info,
             'status' => 'selesai',
+            'is_overtime' => $checkOutEval['is_overtime'],
+            'overtime_minutes' => $checkOutEval['overtime_minutes'],
+            'check_out_status' => $checkOutEval['check_out_status'],
         ]);
 
         if ($verification['verified'] === true) {
@@ -184,10 +269,16 @@ class PresensiController
         }
 
         return response()->json([
-            'message' => 'Check Out berhasil',
-            'data' => $presensi,
+            'message' => $checkOutEval['is_overtime']
+                ? "Check Out berhasil (Lembur {$checkOutEval['overtime_minutes']} menit)"
+                : 'Check Out berhasil',
+            'data' => $presensi->fresh(),
             'face_verified' => $verification['verified'] === true,
             'similarity' => $verification['similarity'],
+            'is_overtime' => $checkOutEval['is_overtime'],
+            'overtime_minutes' => $checkOutEval['overtime_minutes'],
+            'check_out_status' => $checkOutEval['check_out_status'],
+            'session' => $session->toApiArray(),
         ], 200);
     }
 

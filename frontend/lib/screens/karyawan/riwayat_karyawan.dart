@@ -3,17 +3,18 @@ import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/employee_avatar.dart';
 
 class EmployeeHistoryPanel extends StatefulWidget {
   const EmployeeHistoryPanel({
     super.key,
     required this.api,
     this.avatarVersion = 0,
+    this.onAvatarTap,
   });
 
   final ApiService api;
   final int avatarVersion;
+  final VoidCallback? onAvatarTap;
 
   @override
   State<EmployeeHistoryPanel> createState() => _EmployeeHistoryPanelState();
@@ -24,6 +25,7 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
   DateTime _selectedDate = DateTime.now();
   Map<String, dynamic> _profile = {};
   List<Map<String, dynamic>> _records = [];
+  Map<String, Map<String, dynamic>> _leaveDays = const {};
   bool _loading = true;
   String? _error;
 
@@ -39,6 +41,9 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
     }
     return null;
   }
+
+  Map<String, dynamic>? get _selectedLeave =>
+      _leaveDays[_historyDateKey(_selectedDate)];
 
   @override
   void initState() {
@@ -60,10 +65,14 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
     try {
       final profile = await widget.api.profile();
       final records = await widget.api.attendance(_monthKey);
+      final leaveDays = Map<String, Map<String, dynamic>>.from(
+        widget.api.lastAttendanceLeaveDays,
+      );
       if (!mounted) return;
       setState(() {
         _profile = profile;
         _records = records;
+        _leaveDays = leaveDays;
       });
     } catch (error) {
       if (!mounted) return;
@@ -192,6 +201,7 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
         'Kepala Divisi';
 
     final attendance = _selectedAttendance;
+    final selectedLeave = _selectedLeave;
     final rawIn = attendance?['jam_masuk']?.toString();
     final rawOut = attendance?['jam_pulang']?.toString();
     final inTime = _formatTimeAmPm(rawIn ?? '06:50:00');
@@ -206,54 +216,35 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          // Top LookIn Logo
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: LookInLogo(),
-            ),
+          // Top LookIn Logo & Profile Avatar
+          HrdTopBar(
+            showAvatar: true,
+            api: widget.api,
+            profile: _profile,
+            onAvatarTap: widget.onAvatarTap,
           ),
+          const SizedBox(height: 12),
 
           // User Greeting Row
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.white,
-                child: ClipOval(
-                  child: EmployeeAvatarImage(
-                    api: widget.api,
-                    profile: _profile,
-                    name: name,
-                    size: 52,
-                  ),
+              Text(
+                '${_greeting(DateTime.now().hour)}, $name',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: HrdTheme.primaryBlue,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${_greeting(DateTime.now().hour)}, $name',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: HrdTheme.primaryBlue,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      position,
-                      style: const TextStyle(
-                        color: HrdTheme.textGrey,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 2),
+              Text(
+                position,
+                style: const TextStyle(
+                  color: HrdTheme.textGrey,
+                  fontSize: 13,
                 ),
               ),
             ],
@@ -351,11 +342,19 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
             itemBuilder: (context, index) {
               final dayNumber = index + 1;
               final dayDate = DateTime(_month.year, _month.month, dayNumber);
+              final dayKey = _historyDateKey(dayDate);
+              final leave = _leaveDays[dayKey];
               final isSelected = _selectedDate.year == dayDate.year &&
                   _selectedDate.month == dayDate.month &&
                   _selectedDate.day == dayDate.day;
               final isSunday = dayDate.weekday == DateTime.sunday;
               final dayName = _dayNameShort(dayDate.weekday);
+              final (leaveBg, leaveFg) = switch (leave?['type']?.toString()) {
+                'sakit' => (HrdTheme.purpleBadgeBg, HrdTheme.purpleBadgeText),
+                'izin' => (HrdTheme.orangeBadgeBg, HrdTheme.orangeBadgeText),
+                'cuti' => (HrdTheme.blueBadgeBg, HrdTheme.blueBadgeText),
+                _ => (Colors.transparent, Colors.transparent),
+              };
 
               return GestureDetector(
                 onTap: () {
@@ -389,7 +388,7 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
                               : const Color(0xFF374151),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         dayNumber.toString().padLeft(2, '0'),
                         style: TextStyle(
@@ -400,6 +399,29 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
                               : const Color(0xFF1F2937),
                         ),
                       ),
+                      if (leave != null) ...[
+                        const SizedBox(height: 2),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: leaveBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            leave['label']?.toString() ?? 'Izin',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: leaveFg,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -409,7 +431,61 @@ class _EmployeeHistoryPanelState extends State<EmployeeHistoryPanel> {
           const SizedBox(height: 20),
 
           // Daily Attendance Detail Card matching bottom of Riwayat.png
-          Container(
+          if (attendance == null && selectedLeave != null)
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: HrdTheme.cardShadow,
+              ),
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFDCE8FF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.event_available,
+                      color: HrdTheme.primaryBlue,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${selectedLeave['label'] ?? 'Izin'} (Disetujui HRD)',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: HrdTheme.primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          (selectedLeave['reason']?.toString().trim().isNotEmpty ??
+                                  false)
+                              ? selectedLeave['reason'].toString()
+                              : 'Pengajuan Anda pada tanggal ini telah disetujui.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: HrdTheme.textGrey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),

@@ -13,12 +13,14 @@ class HrdApprovalsPanel extends StatefulWidget {
     required this.onChanged,
     this.profile,
     this.refreshVersion = 0,
+    this.onAvatarTap,
   });
 
   final ApiService api;
   final Future<void> Function() onChanged;
   final Map<String, dynamic>? profile;
   final int refreshVersion;
+  final VoidCallback? onAvatarTap;
 
   @override
   State<HrdApprovalsPanel> createState() => _HrdApprovalsPanelState();
@@ -190,6 +192,9 @@ class _HrdApprovalsPanelState extends State<HrdApprovalsPanel> {
           // Top LookIn Logo & Avatar
           HrdTopBar(
             showAvatar: true,
+            api: widget.api,
+            profile: widget.profile,
+            onAvatarTap: widget.onAvatarTap,
             avatarUrl: widget.api.resolveStorageUrl(
               widget.profile?['avatar_url']?.toString() ??
                   widget.profile?['avatar']?.toString(),
@@ -316,6 +321,8 @@ class _HrdApprovalsPanelState extends State<HrdApprovalsPanel> {
               UserAvatarBadge(
                 name: name,
                 avatarUrl: userAvatar,
+                api: widget.api,
+                user: user is Map ? Map<String, dynamic>.from(user) : null,
                 radius: 20,
               ),
               const SizedBox(width: 10),
@@ -377,15 +384,19 @@ class _HrdApprovalsPanelState extends State<HrdApprovalsPanel> {
                     : const Color(0xFF9CA3AF),
               ),
               const SizedBox(width: 6),
-              Text(
-                documentName,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: hasDocument
-                      ? HrdTheme.primaryBlue
-                      : const Color(0xFF9CA3AF),
-                  fontWeight:
-                      hasDocument ? FontWeight.w600 : FontWeight.normal,
+              Expanded(
+                child: Text(
+                  documentName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: hasDocument
+                        ? HrdTheme.primaryBlue
+                        : const Color(0xFF9CA3AF),
+                    fontWeight:
+                        hasDocument ? FontWeight.w600 : FontWeight.normal,
+                  ),
                 ),
               ),
             ],

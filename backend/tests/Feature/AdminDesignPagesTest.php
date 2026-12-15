@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Presensi;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AdminDesignPagesTest extends TestCase
@@ -235,5 +237,75 @@ class AdminDesignPagesTest extends TestCase
             ->assertSee('id="avatarCameraDialog"', false)
             ->assertSee('Ambil dengan kamera')
             ->assertSee('Pilih dari galeri');
+    }
+
+    public function test_admin_can_configure_attendance_sessions_and_late_overtime_flags_apply(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('admin.sessions'))
+            ->assertOk()
+            ->assertSee('Pengaturan Sesi Waktu Absen')
+            ->assertSee('07:00 - 08:00')
+            ->assertSee('16:00 - 17:00');
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.sessions.update'), [
+                'name' => 'Shift Pagi',
+                'check_in_start' => '07:00',
+                'check_in_end' => '08:00',
+                'check_out_start' => '16:00',
+                'check_out_end' => '17:00',
+            ])
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('attendance_sessions', [
+            'name' => 'Shift Pagi',
+            'check_in_start' => '07:00:00',
+            'check_in_end' => '08:00:00',
+            'check_out_start' => '16:00:00',
+            'check_out_end' => '17:00:00',
+        ]);
+
+        $employee = User::create([
+            'name' => 'Karyawan Sesi',
+            'email' => 'sesi@example.com',
+            'password' => 'password123',
+            'role' => 'karyawan',
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs($employee);
+
+        // 1. On-time check-in at 07:45 and normal check-out at 16:30
+        Carbon::setTestNow(Carbon::parse('2026-12-15 07:45:00'));
+        $this->postJson('/api/attendance/check-in')
+            ->assertCreated()
+            ->assertJsonPath('is_late', false)
+            ->assertJsonPath('late_minutes', 0)
+            ->assertJsonPath('check_in_status', 'tepat_waktu');
+
+        Carbon::setTestNow(Carbon::parse('2026-12-15 16:30:00'));
+        $this->postJson('/api/attendance/check-out')
+            ->assertOk()
+            ->assertJsonPath('is_overtime', false)
+            ->assertJsonPath('overtime_minutes', 0)
+            ->assertJsonPath('check_out_status', 'normal');
+
+        // 2. Late check-in at 08:25 and overtime check-out at 17:40 next day
+        Carbon::setTestNow(Carbon::parse('2026-12-16 08:25:00'));
+        $this->postJson('/api/attendance/check-in')
+            ->assertCreated()
+            ->assertJsonPath('is_late', true)
+            ->assertJsonPath('late_minutes', 25)
+            ->assertJsonPath('check_in_status', 'telat');
+
+        Carbon::setTestNow(Carbon::parse('2026-12-16 17:40:00'));
+        $this->postJson('/api/attendance/check-out')
+            ->assertOk()
+            ->assertJsonPath('is_overtime', true)
+            ->assertJsonPath('overtime_minutes', 40)
+            ->assertJsonPath('check_out_status', 'lembur');
+
+        Carbon::setTestNow();
     }
 }

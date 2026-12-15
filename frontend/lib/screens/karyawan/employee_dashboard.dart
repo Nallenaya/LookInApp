@@ -73,14 +73,29 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
         onRequest: _openRequest,
         isActive: _selectedIndex == 0,
         avatarVersion: _avatarVersion,
+        onAvatarTap: () => setState(() {
+          _selectedIndex = 3;
+          _editingProfile = false;
+        }),
       ),
-      EmployeeHistoryPanel(api: _api, avatarVersion: _avatarVersion),
+      EmployeeHistoryPanel(
+        api: _api,
+        avatarVersion: _avatarVersion,
+        onAvatarTap: () => setState(() {
+          _selectedIndex = 3;
+          _editingProfile = false;
+        }),
+      ),
       EmployeeRequestsPanel(
         key: const ValueKey('employee-requests'),
         api: _api,
         initialRequestType: _requestType,
         requestLaunchId: _requestLaunchId,
         avatarVersion: _avatarVersion,
+        onAvatarTap: () => setState(() {
+          _selectedIndex = 3;
+          _editingProfile = false;
+        }),
       ),
       _editingProfile
           ? ProfilePanel(

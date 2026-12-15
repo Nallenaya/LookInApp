@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/employee_avatar.dart';
 
 class EmployeeRequestsPanel extends StatefulWidget {
   const EmployeeRequestsPanel({
@@ -15,12 +14,14 @@ class EmployeeRequestsPanel extends StatefulWidget {
     this.initialRequestType = 'cuti',
     this.requestLaunchId = 0,
     this.avatarVersion = 0,
+    this.onAvatarTap,
   });
 
   final ApiService api;
   final String initialRequestType;
   final int requestLaunchId;
   final int avatarVersion;
+  final VoidCallback? onAvatarTap;
 
   @override
   State<EmployeeRequestsPanel> createState() => _EmployeeRequestsPanelState();
@@ -75,6 +76,31 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
   void dispose() {
     _reason.dispose();
     super.dispose();
+  }
+
+  int get _remainingCutiDays {
+    final fromApi = widget.api.lastLeaveBalance?['remaining_days'];
+    if (fromApi is int) return fromApi < 0 ? 0 : fromApi;
+    if (fromApi is num) return fromApi < 0 ? 0 : fromApi.toInt();
+
+    const annualQuota = 10;
+    final currentYear = DateTime.now().year;
+    var used = 0;
+    for (final req in _requests) {
+      if (req['type'] != 'cuti' || req['status'] != 'approved') continue;
+      final start = DateTime.tryParse(req['start_date']?.toString() ?? '');
+      final end = DateTime.tryParse(req['end_date']?.toString() ?? '') ?? start;
+      if (start == null || end == null) continue;
+      final yearStart = DateTime(currentYear, 1, 1);
+      final yearEnd = DateTime(currentYear, 12, 31);
+      final clampedStart = start.isBefore(yearStart) ? yearStart : start;
+      final clampedEnd = end.isAfter(yearEnd) ? yearEnd : end;
+      if (!clampedEnd.isBefore(clampedStart)) {
+        used += clampedEnd.difference(clampedStart).inDays + 1;
+      }
+    }
+    final remaining = annualQuota - used;
+    return remaining < 0 ? 0 : remaining;
   }
 
   Future<void> _load() async {
@@ -243,54 +269,35 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          // Top LookIn Logo
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: LookInLogo(),
-            ),
+          // Top LookIn Logo & Profile Avatar
+          HrdTopBar(
+            showAvatar: true,
+            api: widget.api,
+            profile: _profile,
+            onAvatarTap: widget.onAvatarTap,
           ),
+          const SizedBox(height: 12),
 
           // User Greeting Row
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.white,
-                child: ClipOval(
-                  child: EmployeeAvatarImage(
-                    api: widget.api,
-                    profile: _profile,
-                    name: name,
-                    size: 52,
-                  ),
+              Text(
+                '${_greeting(DateTime.now().hour)}, $name',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: HrdTheme.primaryBlue,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${_greeting(DateTime.now().hour)}, $name',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: HrdTheme.primaryBlue,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      position,
-                      style: const TextStyle(
-                        color: HrdTheme.textGrey,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 2),
+              Text(
+                position,
+                style: const TextStyle(
+                  color: HrdTheme.textGrey,
+                  fontSize: 13,
                 ),
               ),
             ],
@@ -318,9 +325,9 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
                   color: const Color(0xFFDCE8FF),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text(
-                  'Sisa Cuti: 10',
-                  style: TextStyle(
+                child: Text(
+                  'Sisa Cuti: $_remainingCutiDays',
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: HrdTheme.primaryBlue,

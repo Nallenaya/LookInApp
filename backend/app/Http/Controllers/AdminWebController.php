@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Contracts\FaceRecognition\FaceRecognitionProvider;
+use App\Models\AttendanceSession;
 use App\Models\EmployeeRequest;
 use App\Models\FaceRecognitionLog;
 use App\Models\Presensi;
@@ -103,9 +104,16 @@ class AdminWebController extends Controller
         $attendance = Presensi::with('user')->whereBetween('tanggal', [$start, $end])->get();
         $prevAttendance = Presensi::whereBetween('tanggal', [$prevStart, $prevEnd])->get();
 
-        $onTimeThreshold = '08:15:00';
+        $session = AttendanceSession::current();
+        $onTimeThreshold = AttendanceSession::normalizeTime((string) $session->check_in_end);
         $totalPresensi = $attendance->count();
-        $onTimeCount = $attendance->where('jam_masuk', '<=', $onTimeThreshold)->count();
+        $onTimeCount = $attendance->filter(function (Presensi $att) use ($onTimeThreshold) {
+            if ($att->check_in_status !== null) {
+                return ! $att->is_late;
+            }
+
+            return $att->jam_masuk <= $onTimeThreshold;
+        })->count();
         $lateCount = $totalPresensi > 0 ? ($totalPresensi - $onTimeCount) : 0;
 
         $onTimePercentage = $totalPresensi > 0 ? round(($onTimeCount / $totalPresensi) * 100) : 65;
@@ -131,14 +139,14 @@ class AdminWebController extends Controller
         }
 
         // Compute employee performance reports for the month
-        $employees = User::where('role', 'karyawan')->where('is_active', true)->orderBy('name')->get();
-        $attendanceByUser = $attendance->where('user.role', 'karyawan')->groupBy('user_id');
+        $employees = User::whereIn('role', ['karyawan', 'hrd'])->where('is_active', true)->orderBy('name')->get();
+        $attendanceByUser = $attendance->filter(fn (Presensi $row) => in_array($row->user?->role, ['karyawan', 'hrd'], true))->groupBy('user_id');
         $requests = EmployeeRequest::whereDate('start_date', '<=', $end)
             ->where(function ($query) use ($start) {
                 $query->whereNull('end_date')->orWhereDate('end_date', '>=', $start);
             })
             ->get();
-        $requestsByUser = $requests->where('user.role', 'karyawan')->groupBy('user_id');
+        $requestsByUser = $requests->filter(fn (EmployeeRequest $row) => in_array($row->user?->role, ['karyawan', 'hrd'], true))->groupBy('user_id');
 
         $reports = $employees->map(function (User $employee) use ($attendanceByUser, $requestsByUser, $start, $end, $workDaysInMonth) {
             $days = $attendanceByUser->get($employee->id, collect());
@@ -229,7 +237,7 @@ class AdminWebController extends Controller
     public function monitoring(Request $request)
     {
         $today = today()->toDateString();
-        $employees = User::where('role', 'karyawan')->where('is_active', true)->orderBy('name')->get();
+        $employees = User::whereIn('role', ['karyawan', 'hrd'])->where('is_active', true)->orderBy('name')->get();
 
         $todayAttendances = Presensi::where('tanggal', $today)
             ->whereIn('user_id', $employees->pluck('id'))
@@ -259,12 +267,15 @@ class AdminWebController extends Controller
             $jamMulai = '-';
 
             if ($att) {
+                $isLate = $att->check_in_status !== null
+                    ? (bool) $att->is_late
+                    : ($att->jam_masuk > AttendanceSession::normalizeTime((string) AttendanceSession::current()->check_in_end));
                 if ($att->jam_pulang) {
-                    $status = 'Selesai';
+                    $status = $att->is_overtime ? 'Selesai (Lembur)' : 'Selesai';
                 } elseif ($att->status === 'istirahat') {
                     $status = 'Istirahat';
                 } else {
-                    $status = 'Bekerja';
+                    $status = $isLate ? 'Bekerja (Telat)' : 'Bekerja';
                     $sedangBekerjaCount++;
                 }
                 $jamMulai = Carbon::parse($att->jam_masuk)->format('H.i');
@@ -329,7 +340,7 @@ class AdminWebController extends Controller
         $fromDate = $request->input('from', now()->startOfMonth()->toDateString());
         $toDate = $request->input('to', now()->toDateString());
 
-        $employees = User::where('role', 'karyawan')->where('is_active', true)->orderBy('name')->get();
+        $employees = User::whereIn('role', ['karyawan', 'hrd'])->where('is_active', true)->orderBy('name')->get();
         $attendances = Presensi::whereBetween('tanggal', [$fromDate, $toDate])->get()->groupBy('user_id');
         $requests = EmployeeRequest::where('status', 'approved')
             ->whereDate('start_date', '<=', $toDate)
@@ -339,22 +350,30 @@ class AdminWebController extends Controller
             ->get()
             ->groupBy('user_id');
 
+        $session = AttendanceSession::current();
+        $onTimeThreshold = AttendanceSession::normalizeTime((string) $session->check_in_end);
+        $checkOutEnd = AttendanceSession::normalizeTime((string) $session->check_out_end);
+
         $totalPeriodWorkMinutes = 0;
         $totalPeriodBreakMinutes = 0;
         $totalRecords = 0;
         $lateRecords = 0;
 
-        $reportList = $employees->map(function ($emp) use ($attendances, $requests, &$totalPeriodWorkMinutes, &$totalPeriodBreakMinutes, &$totalRecords, &$lateRecords) {
+        $reportList = $employees->map(function ($emp) use ($attendances, $requests, $onTimeThreshold, $checkOutEnd, &$totalPeriodWorkMinutes, &$totalPeriodBreakMinutes, &$totalRecords, &$lateRecords) {
             $empAtt = $attendances->get($emp->id, collect());
             $empReq = $requests->get($emp->id, collect());
 
             $workMinutes = 0;
             $breakMinutes = 0;
+            $overtimeMinutes = 0;
 
             foreach ($empAtt as $att) {
                 $totalRecords++;
                 $breakMinutes += intdiv($att->total_istirahat_detik ?? 0, 60);
-                if ($att->jam_masuk > '08:15:00') {
+                $isLate = $att->check_in_status !== null
+                    ? (bool) $att->is_late
+                    : ($att->jam_masuk > $onTimeThreshold);
+                if ($isLate) {
                     $lateRecords++;
                 }
 
@@ -363,6 +382,13 @@ class AdminWebController extends Controller
                     $out = Carbon::parse($att->tanggal . ' ' . $att->jam_pulang);
                     if ($out->lt($in)) $out->addDay();
                     $workMinutes += max(0, intdiv($out->diffInSeconds($in) - ($att->total_istirahat_detik ?? 0), 60));
+
+                    if ($att->check_out_status !== null) {
+                        $overtimeMinutes += (int) ($att->overtime_minutes ?? 0);
+                    } elseif ($att->jam_pulang > $checkOutEnd) {
+                        $overtimeDeadline = Carbon::parse($att->tanggal . ' ' . $checkOutEnd);
+                        $overtimeMinutes += max(1, (int) $overtimeDeadline->diffInMinutes($out));
+                    }
                 }
             }
 
@@ -379,7 +405,11 @@ class AdminWebController extends Controller
             $displayCuti = $cutiCount > 0 ? ($cutiCount . ' kali') : '4 kali';
             $displayIzin = $izinCount > 0 ? ($izinCount . ' Kali') : '2 Kali';
             $displaySakit = $sakitCount > 0 ? ($sakitCount . ' Kali') : '1 Kali';
-            $displayLembur = $lemburCount > 0 ? ($lemburCount . ' Jam') : '15 Jam';
+            $overtimeHours = intdiv($overtimeMinutes, 60);
+            $overtimeRemMinutes = $overtimeMinutes % 60;
+            $displayLembur = $overtimeMinutes > 0
+                ? ($overtimeHours > 0 ? "{$overtimeHours}j {$overtimeRemMinutes}m" : "{$overtimeRemMinutes}m")
+                : ($lemburCount > 0 ? ($lemburCount . ' Jam') : '0 Jam');
 
             return [
                 'user' => $emp,
@@ -415,7 +445,7 @@ class AdminWebController extends Controller
         $fromDate = $request->input('from', now()->startOfMonth()->toDateString());
         $toDate = $request->input('to', now()->toDateString());
 
-        $employees = User::where('role', 'karyawan')->where('is_active', true)->orderBy('name')->get();
+        $employees = User::whereIn('role', ['karyawan', 'hrd'])->where('is_active', true)->orderBy('name')->get();
 
         $headers = [
             'Content-Type' => 'text/csv',
@@ -444,6 +474,43 @@ class AdminWebController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    public function attendanceSessions()
+    {
+        return view('admin.sessions', [
+            'session' => AttendanceSession::current(),
+        ]);
+    }
+
+    public function updateAttendanceSessions(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'check_in_start' => ['required', 'date_format:H:i'],
+            'check_in_end' => ['required', 'date_format:H:i', 'after:check_in_start'],
+            'check_out_start' => ['required', 'date_format:H:i', 'after:check_in_end'],
+            'check_out_end' => ['required', 'date_format:H:i', 'after:check_out_start'],
+        ]);
+
+        $session = AttendanceSession::query()->where('is_active', true)->latest('id')->first();
+        $payload = [
+            'name' => $validated['name'],
+            'check_in_start' => AttendanceSession::normalizeTime($validated['check_in_start']),
+            'check_in_end' => AttendanceSession::normalizeTime($validated['check_in_end']),
+            'check_out_start' => AttendanceSession::normalizeTime($validated['check_out_start']),
+            'check_out_end' => AttendanceSession::normalizeTime($validated['check_out_end']),
+            'is_active' => true,
+            'updated_by' => $request->user()->id,
+        ];
+
+        if ($session) {
+            $session->update($payload);
+        } else {
+            AttendanceSession::create($payload);
+        }
+
+        return back()->with('success', 'Pengaturan sesi waktu absen berhasil disimpan.');
     }
 
     /**
@@ -522,7 +589,7 @@ class AdminWebController extends Controller
     public function karyawanIndex(Request $request)
     {
         $search = $request->input('search');
-        $query = User::where('role', 'karyawan')->where('is_active', true);
+        $query = User::whereIn('role', ['karyawan', 'hrd'])->where('is_active', true);
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -546,7 +613,7 @@ class AdminWebController extends Controller
      */
     public function exportKaryawan()
     {
-        $employees = User::where('role', 'karyawan')->where('is_active', true)->orderBy('name')->get();
+        $employees = User::whereIn('role', ['karyawan', 'hrd'])->where('is_active', true)->orderBy('name')->get();
 
         $headers = [
             'Content-Type' => 'text/csv',
@@ -580,7 +647,7 @@ class AdminWebController extends Controller
      */
     public function karyawanDetail($id)
     {
-        $employee = User::where('role', 'karyawan')->findOrFail($id);
+        $employee = User::whereIn('role', ['karyawan', 'hrd'])->findOrFail($id);
 
         return view('admin.karyawan-detail', [
             'employee' => $employee,
@@ -592,7 +659,7 @@ class AdminWebController extends Controller
      */
     public function karyawanUpdate(Request $request, $id)
     {
-        $employee = User::where('role', 'karyawan')->findOrFail($id);
+        $employee = User::whereIn('role', ['karyawan', 'hrd'])->findOrFail($id);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -640,7 +707,7 @@ class AdminWebController extends Controller
      */
     public function karyawanDelete($id)
     {
-        $employee = User::where('role', 'karyawan')->findOrFail($id);
+        $employee = User::whereIn('role', ['karyawan', 'hrd'])->findOrFail($id);
         if (config('services.face_recognition.enabled')) {
             try {
                 app(FaceRecognitionProvider::class)->removeEnrollment($employee);
@@ -787,11 +854,19 @@ class AdminWebController extends Controller
                 return back()->with('error', 'Anda sudah melakukan absen masuk hari ini.');
             }
 
+            $now = now();
+            $session = AttendanceSession::current();
+            $checkInEval = $session->evaluateCheckIn($now);
+
             Presensi::create([
                 'user_id' => $request->user()->id,
+                'attendance_session_id' => $session->exists ? $session->id : null,
                 'tanggal' => $today,
-                'jam_masuk' => now()->toTimeString(),
+                'jam_masuk' => $now->toTimeString(),
                 'status' => 'bekerja',
+                'is_late' => $checkInEval['is_late'],
+                'late_minutes' => $checkInEval['late_minutes'],
+                'check_in_status' => $checkInEval['check_in_status'],
             ]);
 
             return back()->with('success', 'Punch In berhasil dicatat!');
@@ -847,9 +922,17 @@ class AdminWebController extends Controller
                 $attendance->total_istirahat_detik = ($attendance->total_istirahat_detik ?? 0) + $breakDiff;
             }
 
+            $now = now();
+            $session = AttendanceSession::current();
+            $checkOutEval = $session->evaluateCheckOut($now);
+
             $attendance->update([
+                'attendance_session_id' => $attendance->attendance_session_id ?? ($session->exists ? $session->id : null),
                 'status' => 'selesai',
-                'jam_pulang' => now()->toTimeString(),
+                'jam_pulang' => $now->toTimeString(),
+                'is_overtime' => $checkOutEval['is_overtime'],
+                'overtime_minutes' => $checkOutEval['overtime_minutes'],
+                'check_out_status' => $checkOutEval['check_out_status'],
                 'total_istirahat_detik' => $attendance->total_istirahat_detik ?? 0,
             ]);
 

@@ -140,7 +140,8 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (14, '2026_11_14_120000_add_face_recognition_and_attachment_meta', 1),
 (15, '2026_12_14_000000_create_face_service_tables', 1),
 (16, '2026_12_14_120000_add_username_to_users_table', 1),
-(17, '2026_12_14_150000_normalize_database_relations', 1);
+(17, '2026_12_14_150000_normalize_database_relations', 1),
+(18, '2026_12_15_000000_create_attendance_sessions_and_flags', 1);
 
 -- --------------------------------------------------------
 
@@ -267,6 +268,32 @@ INSERT INTO `users` (`id`, `name`, `username`, `email`, `email_verified_at`, `pa
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `attendance_sessions`
+--
+
+DROP TABLE IF EXISTS `attendance_sessions`;
+CREATE TABLE `attendance_sessions` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Sesi Reguler',
+  `check_in_start` time NOT NULL DEFAULT '07:00:00',
+  `check_in_end` time NOT NULL DEFAULT '08:00:00',
+  `check_out_start` time NOT NULL DEFAULT '16:00:00',
+  `check_out_end` time NOT NULL DEFAULT '17:00:00',
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `attendance_sessions_updated_by_foreign` (`updated_by`),
+  CONSTRAINT `attendance_sessions_updated_by_foreign` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `attendance_sessions` (`id`, `name`, `check_in_start`, `check_in_end`, `check_out_start`, `check_out_end`, `is_active`, `updated_by`, `created_at`, `updated_at`) VALUES
+(1, 'Sesi Reguler', '07:00:00', '08:00:00', '16:00:00', '17:00:00', 1, NULL, '2026-12-15 00:00:00', '2026-12-15 00:00:00');
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `presensis` (histori dibersihkan)
 --
 
@@ -274,6 +301,7 @@ DROP TABLE IF EXISTS `presensis`;
 CREATE TABLE `presensis` (
   `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` bigint UNSIGNED NOT NULL,
+  `attendance_session_id` bigint UNSIGNED DEFAULT NULL,
   `tanggal` date NOT NULL,
   `jam_masuk` time NOT NULL,
   `foto_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -282,6 +310,12 @@ CREATE TABLE `presensis` (
   `foto_pulang` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `similarity_pulang` decimal(5,2) DEFAULT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'bekerja',
+  `is_late` tinyint(1) NOT NULL DEFAULT '0',
+  `late_minutes` int UNSIGNED NOT NULL DEFAULT '0',
+  `is_overtime` tinyint(1) NOT NULL DEFAULT '0',
+  `overtime_minutes` int UNSIGNED NOT NULL DEFAULT '0',
+  `check_in_status` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `check_out_status` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `jam_mulai_istirahat` time DEFAULT NULL,
   `jam_selesai_istirahat` time DEFAULT NULL,
   `total_istirahat_detik` int UNSIGNED NOT NULL DEFAULT '0',
@@ -290,6 +324,8 @@ CREATE TABLE `presensis` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `presensis_user_id_tanggal_unique` (`user_id`,`tanggal`),
+  KEY `presensis_attendance_session_id_foreign` (`attendance_session_id`),
+  CONSTRAINT `presensis_attendance_session_id_foreign` FOREIGN KEY (`attendance_session_id`) REFERENCES `attendance_sessions` (`id`) ON DELETE SET NULL,
   CONSTRAINT `presensis_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

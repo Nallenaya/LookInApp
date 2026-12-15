@@ -145,6 +145,7 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                     maxScale: 4.0,
                     child: Image.network(
                       url,
+                      headers: widget.api?.authorizationHeaders,
                       fit: BoxFit.contain,
                       loadingBuilder: (_, child, progress) {
                         if (progress == null) return child;
@@ -270,15 +271,24 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
     final documentName = resolveRequestDocumentName(item);
 
     final rawUrl = item['attachment_url']?.toString() ??
-        (hasAttachment
-            ? attachment
-            : (type == 'sakit'
-                ? 'attachments/surat_dokter_sample.pdf'
-                : 'attachments/surat_izin_sample.pdf'));
-    final fullUrl = widget.api?.resolveStorageUrl(rawUrl) ??
-        (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
-            ? rawUrl
-            : 'http://127.0.0.1:8000/storage/$rawUrl');
+        (hasAttachment ? attachment : '');
+    final fullUrl = hasAttachment
+        ? (widget.api?.requestAttachmentUrl(item) ??
+            widget.api?.resolveStorageUrl(rawUrl) ??
+            (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+                ? rawUrl
+                : 'http://127.0.0.1:8000/storage/$rawUrl'))
+        : '';
+    final isPdf = hasAttachment &&
+        _isPdfAttachment(
+          attachment,
+          documentName,
+        );
+    final isImage = hasAttachment &&
+        _isImageAttachment(
+          attachment,
+          documentName,
+        );
 
     return Scaffold(
       backgroundColor: HrdTheme.scaffoldBg,
@@ -320,6 +330,10 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                         UserAvatarBadge(
                           name: name,
                           avatarUrl: userAvatar,
+                          api: widget.api,
+                          user: user is Map
+                              ? Map<String, dynamic>.from(user)
+                              : null,
                           radius: 26,
                         ),
                         const SizedBox(width: 14),
@@ -428,7 +442,7 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                                     Text(
                                       hasAttachment
                                           ? 'Berkas diunggah karyawan'
-                                          : 'Dokumen pengajuan · PDF',
+                                          : 'Tidak ada berkas diunggah',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         color: HrdTheme.textGrey,
@@ -439,8 +453,9 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                               ),
                               const SizedBox(width: 8),
                               FilledButton.icon(
-                                onPressed: () =>
-                                    _openDocument(fullUrl, documentName),
+                                onPressed: hasAttachment
+                                    ? () => _openDocument(fullUrl, documentName)
+                                    : null,
                                 icon: const Icon(
                                   Icons.visibility_outlined,
                                   size: 15,
@@ -460,8 +475,7 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                             ],
                           ),
                         ),
-                        if (hasAttachment &&
-                            _isPdfAttachment(fullUrl, documentName)) ...[
+                        if (isPdf) ...[
                           const SizedBox(height: 12),
                           _InlinePdfPreviewCard(
                             loadBytes: () => _loadPdfBytes(fullUrl),
@@ -469,8 +483,7 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                                 _openDocument(fullUrl, documentName),
                             onOpenExternal: () => _launchExternal(fullUrl),
                           ),
-                        ] else if (hasAttachment &&
-                            _isImageAttachment(fullUrl, documentName)) ...[
+                        ] else if (isImage) ...[
                           const SizedBox(height: 12),
                           GestureDetector(
                             onTap: () => _openDocument(fullUrl, documentName),
@@ -480,6 +493,7 @@ class _DetailPengajuanScreenState extends State<DetailPengajuanScreen> {
                                 fullUrl,
                                 height: 180,
                                 width: double.infinity,
+                                headers: widget.api?.authorizationHeaders,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) =>
                                     const SizedBox.shrink(),

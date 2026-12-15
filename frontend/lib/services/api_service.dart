@@ -22,7 +22,9 @@ class ApiService {
         onError: (DioException error, ErrorInterceptorHandler handler) async {
           if (error.response?.statusCode == 401) {
             final path = error.requestOptions.path;
-            if (!path.endsWith('/login') && onTokenExpired != null) {
+            if (!path.endsWith('/login') &&
+                error.requestOptions.data is! FormData &&
+                onTokenExpired != null) {
               final refreshed = await onTokenExpired!();
               if (refreshed) {
                 final opts = error.requestOptions;
@@ -65,10 +67,37 @@ class ApiService {
   }
 
   final Dio _dio;
+  Map<String, Map<String, dynamic>> _lastAttendanceLeaveDays = const {};
+  Map<String, dynamic>? _lastLeaveBalance;
+
+  Map<String, Map<String, dynamic>> get lastAttendanceLeaveDays =>
+      _lastAttendanceLeaveDays;
+
+  Map<String, dynamic>? get lastLeaveBalance => _lastLeaveBalance;
 
   String get baseUrl => _dio.options.baseUrl;
 
   String get avatarImageUrl => '$baseUrl/profile/avatar';
+
+  String userAvatarImageUrl(dynamic userId) => '$baseUrl/users/$userId/avatar';
+
+  String? avatarEndpointForUser(Map<String, dynamic> user) {
+    final rawAvatar = user['avatar']?.toString().trim();
+    final rawUrl = user['avatar_url']?.toString().trim();
+    final avatarVersion = (rawAvatar != null && rawAvatar.isNotEmpty)
+        ? rawAvatar
+        : (rawUrl != null && rawUrl.isNotEmpty ? rawUrl : null);
+    if (avatarVersion == null) return null;
+
+    final userId = user['id']?.toString().trim();
+    final endpoint = (userId != null && userId.isNotEmpty)
+        ? userAvatarImageUrl(userId)
+        : avatarImageUrl;
+
+    return Uri.parse(endpoint)
+        .replace(queryParameters: {'v': avatarVersion})
+        .toString();
+  }
 
   Map<String, String> get authorizationHeaders {
     final authorization = _dio.options.headers['Authorization']?.toString();
@@ -184,6 +213,16 @@ class ApiService {
     return '$baseWithoutApi/storage/$cleanPath';
   }
 
+  String? requestAttachmentUrl(Map<String, dynamic> item) {
+    final id = item['id']?.toString().trim();
+    if (id != null && id.isNotEmpty) {
+      return '${_dio.options.baseUrl}/requests/$id/attachment';
+    }
+    return resolveStorageUrl(
+      item['attachment_url']?.toString() ?? item['attachment']?.toString(),
+    );
+  }
+
   Future<Uint8List> downloadBytes(String url) async {
     final response = await _dio.get<List<int>>(
       url,
@@ -201,6 +240,18 @@ class ApiService {
       '/attendance',
       queryParameters: {'month': month},
     );
+    final rawLeaveDays = response.data?['leave_days'];
+    if (rawLeaveDays is Map) {
+      final parsed = <String, Map<String, dynamic>>{};
+      rawLeaveDays.forEach((key, value) {
+        if (value is Map) {
+          parsed[key.toString()] = Map<String, dynamic>.from(value);
+        }
+      });
+      _lastAttendanceLeaveDays = parsed;
+    } else {
+      _lastAttendanceLeaveDays = const {};
+    }
     return _mapList(response.data);
   }
 
@@ -322,6 +373,9 @@ class ApiService {
 
   Future<List<Map<String, dynamic>>> requests() async {
     final response = await _dio.get<Map<String, dynamic>>('/requests');
+    final balance = response.data?['leave_balance'];
+    _lastLeaveBalance =
+        balance is Map ? Map<String, dynamic>.from(balance) : null;
     return _mapList(response.data);
   }
 

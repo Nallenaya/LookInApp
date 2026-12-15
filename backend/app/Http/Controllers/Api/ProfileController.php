@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -84,6 +85,20 @@ class ProfileController
     public function avatar(Request $request)
     {
         $path = $request->user()->avatar;
+        abort_unless($path && Storage::disk('public')->exists($path), 404);
+
+        return Storage::disk('public')->response($path);
+    }
+
+    public function userAvatar(Request $request, User $user)
+    {
+        $requester = $request->user();
+        abort_unless(
+            $requester->role === 'hrd' || $requester->id === $user->id,
+            403
+        );
+
+        $path = $user->avatar;
         abort_unless($path && Storage::disk('public')->exists($path), 404);
 
         return Storage::disk('public')->response($path);

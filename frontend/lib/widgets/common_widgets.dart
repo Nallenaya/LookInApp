@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import 'employee_avatar.dart';
 
 /// Displays the LookIn brand logo with an accessible semantic label and icon fallback.
 class LookInLogo extends StatelessWidget {
@@ -45,52 +47,96 @@ class HrdTopBar extends StatelessWidget {
     super.key,
     this.showAvatar = false,
     this.avatarUrl,
+    this.api,
+    this.profile,
     this.onAvatarTap,
+    this.padding = EdgeInsets.zero,
   });
 
   final bool showAvatar;
   final String? avatarUrl;
+  final ApiService? api;
+  final Map<String, dynamic>? profile;
   final VoidCallback? onAvatarTap;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
+    final profileName = profile?['name']?.toString() ?? 'User';
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          const LookInLogo(),
-          if (showAvatar)
-            GestureDetector(
-              onTap: onAvatarTap,
-              child: avatarUrl != null && avatarUrl!.trim().isNotEmpty
-                  ? ClipOval(
-                      child: Image.network(
-                        avatarUrl!.trim(),
-                        width: 40,
-                        height: 40,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const CircleAvatar(
-                          radius: 20,
-                          backgroundColor: Colors.white,
-                          backgroundImage: AssetImage(
-                            'assets/images/avatar_persetujuan.png',
-                          ),
-                        ),
-                      ),
-                    )
-                  : const CircleAvatar(
-                      radius: 20,
-                      backgroundColor: Colors.white,
-                      backgroundImage:
-                          AssetImage('assets/images/avatar_persetujuan.png'),
+      padding: padding,
+      child: SizedBox(
+        height: 40,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const LookInLogo(height: 24),
+            if (showAvatar)
+              GestureDetector(
+                onTap: onAvatarTap,
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFFE2E8F0),
+                      width: 1.5,
                     ),
-            ),
-        ],
+                  ),
+                  child: ClipOval(
+                    child: api != null && profile != null
+                        ? EmployeeAvatarImage(
+                            api: api!,
+                            profile: profile!,
+                            name: profileName,
+                            size: 35,
+                          )
+                        : _fallbackOrUrlAvatar(profileName),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _fallbackOrUrlAvatar(String profileName) {
+    final cleanUrl = avatarUrl?.trim();
+    if (cleanUrl != null && cleanUrl.isNotEmpty) {
+      return Image.network(
+        cleanUrl,
+        width: 35,
+        height: 35,
+        fit: BoxFit.cover,
+        headers: api?.authorizationHeaders,
+        errorBuilder: (_, _, _) => _initialAvatar(profileName),
+      );
+    }
+    return _initialAvatar(profileName);
+  }
+
+  Widget _initialAvatar(String profileName) {
+    return Container(
+      width: 35,
+      height: 35,
+      color: const Color(0xFFDCE8FF),
+      alignment: Alignment.center,
+      child: Text(
+        profileName.trim().isEmpty ? '?' : profileName.trim()[0].toUpperCase(),
+        style: const TextStyle(
+          color: AppTheme.primaryBlue,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
 }
+
+typedef AppTopBar = HrdTopBar;
 
 class HrdStepIndicator extends StatelessWidget {
   const HrdStepIndicator({

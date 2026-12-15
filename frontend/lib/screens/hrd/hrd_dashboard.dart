@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/camera/attendance_camera_capture.dart';
+import '../karyawan/riwayat_karyawan.dart';
 import '../shared/edit_profile_panel.dart';
 import 'home_hrd.dart';
 import 'laporan_hrd.dart';
@@ -38,10 +40,11 @@ class _HrdDashboardState extends State<HrdDashboard> {
   int _selectedIndex = 0;
   int _approvalsRefreshVersion = 0;
   int _visitedHomeCount = 0;
-  int _visitedApprovalsCount = 0;
   bool _editingProfile = false;
   Map<String, dynamic> _profile = {};
   Map<String, dynamic> _dashboard = {};
+  Map<String, dynamic>? _todayAttendance;
+  bool _savingAttendance = false;
   bool _loading = true;
   String? _error;
 
@@ -54,20 +57,42 @@ class _HrdDashboardState extends State<HrdDashboard> {
     });
   }
 
+  String _monthKey(DateTime dt) =>
+      '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+
+  String _dateKey(DateTime dt) =>
+      '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+  Map<String, dynamic>? _findTodayAttendance(List<Map<String, dynamic>> rows) {
+    final today = _dateKey(DateTime.now());
+    for (final row in rows) {
+      if (row['tanggal']?.toString().startsWith(today) ?? false) {
+        return row;
+      }
+    }
+    return null;
+  }
+
   Future<void> _loadOverview() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final result = await Future.wait<Map<String, dynamic>>([
-        _api.profile(),
-        _api.hrdDashboard(),
-      ]);
+      final month = _monthKey(DateTime.now());
+      final profileFuture = _api.profile();
+      final dashboardFuture = _api.hrdDashboard();
+      final attendanceFuture = _api.attendance(month);
+
+      final profile = await profileFuture;
+      final dashboard = await dashboardFuture;
+      final records = await attendanceFuture;
+
       if (!mounted) return;
       setState(() {
-        _profile = result[0];
-        _dashboard = result[1];
+        _profile = profile;
+        _dashboard = dashboard;
+        _todayAttendance = _findTodayAttendance(records);
       });
     } catch (error) {
       if (!mounted) return;
@@ -79,18 +104,75 @@ class _HrdDashboardState extends State<HrdDashboard> {
 
   Future<void> _refreshSilently() async {
     try {
-      final result = await Future.wait<Map<String, dynamic>>([
-        _api.profile(),
-        _api.hrdDashboard(),
-      ]);
+      final month = _monthKey(DateTime.now());
+      final profile = await _api.profile();
+      final dashboard = await _api.hrdDashboard();
+      final records = await _api.attendance(month);
       if (!mounted) return;
       setState(() {
-        _profile = result[0];
-        _dashboard = result[1];
+        _profile = profile;
+        _dashboard = dashboard;
+        _todayAttendance = _findTodayAttendance(records);
       });
     } catch (_) {
       // Keep existing overview data during background refresh.
     }
+  }
+
+  Future<void> _recordAttendance(String action) async {
+    if (_savingAttendance) return;
+    setState(() => _savingAttendance = true);
+    try {
+      final result = await captureAndVerifyAttendance(
+        context,
+        action: action,
+        onCheckFace: (bytes, fileName) => _api.detectAttendanceFace(
+          photoBytes: bytes,
+          photoFileName: fileName,
+        ),
+        onSubmitAttendance: (bytes, fileName) => _api.recordAttendance(
+          action,
+          photoBytes: bytes,
+          photoFileName: fileName,
+        ),
+      );
+      if (result == null || !mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result['message']?.toString() ?? 'Presensi berhasil dicatat.',
+          ),
+        ),
+      );
+      await _refreshSilently();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiService.errorMessage(error)),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _savingAttendance = false);
+    }
+  }
+
+  void _openHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: HrdTheme.scaffoldBg,
+          appBar: AppBar(
+            backgroundColor: HrdTheme.scaffoldBg,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            title: const Text('Riwayat Presensi Saya'),
+          ),
+          body: EmployeeHistoryPanel(api: _api),
+        ),
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -134,13 +216,19 @@ class _HrdDashboardState extends State<HrdDashboard> {
       api: _api,
       profile: _profile,
       dashboard: _dashboard,
+      todayAttendance: _todayAttendance,
+      savingAttendance: _savingAttendance,
+      onClockAction: _recordAttendance,
+      onOpenHistory: _openHistory,
+      onAvatarTap: () => setState(() {
+        _selectedIndex = 3;
+        _editingProfile = false;
+      }),
       onRefresh: _loadOverview,
       onSeeRequests: () => setState(() {
         _selectedIndex = 1;
-        _visitedApprovalsCount++;
-        if (_visitedApprovalsCount > 1) {
-          _approvalsRefreshVersion++;
-        }
+        _approvalsRefreshVersion++;
+        _refreshSilently();
       }),
     );
   }
@@ -153,12 +241,20 @@ class _HrdDashboardState extends State<HrdDashboard> {
         api: _api,
         profile: _profile,
         refreshVersion: _approvalsRefreshVersion,
+        onAvatarTap: () => setState(() {
+          _selectedIndex = 3;
+          _editingProfile = false;
+        }),
         onChanged: _loadOverview,
       ),
       HrdReportPanel(
         api: _api,
         dashboard: _dashboard,
         profile: _profile,
+        onAvatarTap: () => setState(() {
+          _selectedIndex = 3;
+          _editingProfile = false;
+        }),
       ),
       _editingProfile
           ? ProfilePanel(
@@ -174,6 +270,7 @@ class _HrdDashboardState extends State<HrdDashboard> {
               onEdit: () => setState(() => _editingProfile = true),
               onLogout: _logout,
               onProfileChanged: _refreshSilently,
+              onOpenHistory: _openHistory,
             ),
     ];
 
@@ -218,10 +315,10 @@ class _HrdDashboardState extends State<HrdDashboard> {
                           _refreshSilently();
                         }
                       } else if (index == 1) {
-                        _visitedApprovalsCount++;
-                        if (_visitedApprovalsCount > 1) {
-                          _approvalsRefreshVersion++;
-                        }
+                        _approvalsRefreshVersion++;
+                        _refreshSilently();
+                      } else if (index == 2) {
+                        _refreshSilently();
                       }
                     });
                   },

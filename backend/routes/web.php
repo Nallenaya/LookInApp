@@ -21,6 +21,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/laporan', [AdminWebController::class, 'laporan'])->name('laporan');
     Route::get('/laporan/export', [AdminWebController::class, 'exportLaporan'])->name('laporan.export');
 
+    // 3b. Sesi Waktu Absen
+    Route::get('/sesi-absen', [AdminWebController::class, 'attendanceSessions'])->name('sessions');
+    Route::put('/sesi-absen', [AdminWebController::class, 'updateAttendanceSessions'])->name('sessions.update');
+
     // 4. Registrasi Wajah / Karyawan
     Route::get('/registrasi-wajah', [AdminWebController::class, 'registrasiWajahForm'])->name('registrasi-wajah');
     Route::post('/registrasi-wajah', [AdminWebController::class, 'storeKaryawan'])->name('registrasi-wajah.store');

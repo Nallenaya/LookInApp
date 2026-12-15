@@ -11,11 +11,13 @@ class HrdReportPanel extends StatefulWidget {
     required this.api,
     required this.dashboard,
     this.profile,
+    this.onAvatarTap,
   });
 
   final ApiService api;
   final Map<String, dynamic> dashboard;
   final Map<String, dynamic>? profile;
+  final VoidCallback? onAvatarTap;
 
   @override
   State<HrdReportPanel> createState() => _HrdReportPanelState();
@@ -213,6 +215,9 @@ class _HrdReportPanelState extends State<HrdReportPanel> {
           // Top LookIn Logo & Avatar
           HrdTopBar(
             showAvatar: true,
+            api: widget.api,
+            profile: widget.profile,
+            onAvatarTap: widget.onAvatarTap,
             avatarUrl: widget.api.resolveStorageUrl(
               widget.profile?['avatar_url']?.toString() ??
                   widget.profile?['avatar']?.toString(),
@@ -571,8 +576,8 @@ class _EmployeeStatusCard extends StatelessWidget {
       employee['avatar_url']?.toString() ?? employee['avatar']?.toString(),
     );
 
-    // Subtitle e.g. "Desain · H 8 T 0 A 0"
-    final subtitle = '$division · ${_statSummary(status)}';
+    // Subtitle e.g. "Desain · Masuk 07:55" / "Telat 25m" / "Lembur 30m"
+    final subtitle = '$division · ${_statSummary(employee, status)}';
 
     final (badgeBg, badgeText, badgeLabel) = switch (status) {
       'hadir' => (HrdTheme.greenBadgeBg, HrdTheme.greenBadgeText, 'Hadir'),
@@ -596,6 +601,8 @@ class _EmployeeStatusCard extends StatelessWidget {
           UserAvatarBadge(
             name: name,
             avatarUrl: avatarUrl,
+            api: api,
+            user: employee,
             radius: 20,
           ),
           const SizedBox(width: 12),
@@ -646,12 +653,27 @@ class _EmployeeStatusCard extends StatelessWidget {
     );
   }
 
-  String _statSummary(String status) {
-    if (status == 'hadir') return 'H 8 T 0 A 0';
-    if (status == 'terlambat') return 'H 6 T 3 A 0';
-    if (status == 'alpa') return 'H 7 T 0 A 1';
-    if (status == 'sakit') return 'H 7 T 0 A 0';
-    return 'H 7 T 1 A 0';
+  String _statSummary(Map<String, dynamic> emp, String status) {
+    final jamMasuk = emp['jam_masuk']?.toString();
+    final shortIn = jamMasuk != null && jamMasuk.length >= 5
+        ? jamMasuk.substring(0, 5)
+        : null;
+    if (status == 'terlambat') {
+      final lateMins = emp['late_minutes'];
+      return shortIn != null
+          ? 'Masuk $shortIn (${lateMins != null && lateMins != 0 ? "Telat ${lateMins}m" : "Telat"})'
+          : 'Terlambat';
+    }
+    if (status == 'hadir') {
+      if (emp['is_overtime'] == true) {
+        return 'Masuk ${shortIn ?? '-'} · Lembur ${emp['overtime_minutes'] ?? 0}m';
+      }
+      return shortIn != null ? 'Masuk $shortIn · Tepat Waktu' : 'Hadir';
+    }
+    if (status == 'cuti') return 'Sedang Cuti';
+    if (status == 'sakit') return 'Izin Sakit';
+    if (status == 'izin') return 'Izin';
+    return 'Belum Absen';
   }
 }
 

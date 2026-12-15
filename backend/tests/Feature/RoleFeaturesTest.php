@@ -404,6 +404,125 @@ class RoleFeaturesTest extends TestCase
         $this->assertCount(1, $photo->fresh()->models);
     }
 
+    public function test_request_attachment_endpoint_allows_hrd_and_owner_and_blocks_other_employees(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('attachments/surat_izin.pdf', '%PDF-1.4 sample');
+
+        $owner = $this->makeUser('karyawan');
+        $other = $this->makeUser('karyawan');
+        $hrd = $this->makeUser('hrd');
+
+        $employeeRequest = EmployeeRequest::create([
+            'user_id' => $owner->id,
+            'type' => 'izin',
+            'start_date' => today()->toDateString(),
+            'end_date' => today()->toDateString(),
+            'reason' => 'Urusan keluarga',
+            'attachment' => 'attachments/surat_izin.pdf',
+            'attachment_original_name' => 'surat_izin.pdf',
+        ]);
+
+        Sanctum::actingAs($hrd);
+        $this->get('/api/requests/'.$employeeRequest->id.'/attachment')->assertOk();
+
+        Sanctum::actingAs($owner);
+        $this->get('/api/requests/'.$employeeRequest->id.'/attachment')->assertOk();
+
+        Sanctum::actingAs($other);
+        $this->get('/api/requests/'.$employeeRequest->id.'/attachment')->assertForbidden();
+    }
+
+    public function test_hrd_attendance_is_evaluated_against_session_and_visible_in_admin_web(): void
+    {
+        $admin = $this->makeUser('admin');
+        $hrd = $this->makeUser('hrd');
+        $hrd->update(['name' => 'HRD Hadir']);
+
+        $this->travelTo(today()->setTime(8, 15, 0));
+        Sanctum::actingAs($hrd);
+        $this->postJson('/api/attendance/check-in')
+            ->assertCreated()
+            ->assertJsonPath('data.is_late', true)
+            ->assertJsonPath('data.late_minutes', 15);
+
+        $this->travelTo(today()->setTime(17, 30, 0));
+        $this->postJson('/api/attendance/check-out')
+            ->assertOk()
+            ->assertJsonPath('data.is_overtime', true)
+            ->assertJsonPath('data.overtime_minutes', 30);
+
+        $this->actingAs($admin);
+        $this->get('/admin/monitoring')->assertOk()->assertSee('HRD Hadir');
+        $this->get('/admin/laporan')->assertOk()->assertSee('HRD Hadir');
+        $this->get('/admin/karyawan')->assertOk()->assertSee('HRD Hadir');
+    }
+
+    public function test_user_avatar_endpoint_allows_hrd_and_owner_and_blocks_other_employees(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('avatars/hrd_photo.jpg', 'hrd-avatar-bytes');
+        Storage::disk('public')->put('avatars/emp_photo.jpg', 'emp-avatar-bytes');
+
+        $hrd = $this->makeUser('hrd');
+        $hrd->update(['avatar' => 'avatars/hrd_photo.jpg']);
+
+        $employee = $this->makeUser('karyawan');
+        $employee->update(['avatar' => 'avatars/emp_photo.jpg']);
+
+        $otherEmployee = $this->makeUser('karyawan');
+
+        Sanctum::actingAs($hrd);
+        $this->get('/api/users/'.$hrd->id.'/avatar')->assertOk();
+        $this->get('/api/users/'.$employee->id.'/avatar')->assertOk();
+
+        Sanctum::actingAs($employee);
+        $this->get('/api/users/'.$employee->id.'/avatar')->assertOk();
+
+        Sanctum::actingAs($otherEmployee);
+        $this->get('/api/users/'.$employee->id.'/avatar')->assertForbidden();
+    }
+
+    public function test_approved_leave_request_populates_attendance_leave_days_blocks_check_in_and_updates_leave_balance(): void
+    {
+        $this->travelTo(\Carbon\Carbon::create(2026, 5, 10, 9, 0, 0));
+
+        $employee = $this->makeUser('karyawan');
+        $hrd = $this->makeUser('hrd');
+
+        $leaveRequest = EmployeeRequest::create([
+            'user_id' => $employee->id,
+            'type' => 'cuti',
+            'start_date' => '2026-05-10',
+            'end_date' => '2026-05-12',
+            'reason' => 'Acara keluarga',
+        ]);
+
+        Sanctum::actingAs($hrd);
+        $this->patchJson("/api/requests/{$leaveRequest->id}/decision", [
+            'status' => 'approved',
+        ])->assertOk();
+
+        Sanctum::actingAs($employee);
+        $this->getJson('/api/attendance?month=2026-05')
+            ->assertOk()
+            ->assertJsonPath('leave_days.2026-05-10.type', 'cuti')
+            ->assertJsonPath('leave_days.2026-05-11.type', 'cuti')
+            ->assertJsonPath('leave_days.2026-05-12.type', 'cuti');
+
+        $this->postJson('/api/attendance/check-in')
+            ->assertStatus(422)
+            ->assertJsonFragment([
+                'message' => 'Anda sedang dalam status cuti yang disetujui pada hari ini sehingga tidak perlu Clock In.',
+            ]);
+
+        $this->getJson('/api/requests')
+            ->assertOk()
+            ->assertJsonPath('leave_balance.annual_quota', 10)
+            ->assertJsonPath('leave_balance.used_days', 3)
+            ->assertJsonPath('leave_balance.remaining_days', 7);
+    }
+
     private function makeUser(string $role): User
     {
         static $index = 0;

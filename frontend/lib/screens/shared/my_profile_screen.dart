@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/camera/camera_capture.dart';
+import '../../widgets/employee_avatar.dart';
 import 'edit_profile_panel.dart';
 
 /// Shared detailed profile view with Personal, Professional, and Documents tabs.
@@ -468,35 +469,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   }
 
   Widget _buildAvatarImage(String name) {
-    final avatarUrl = widget.api.resolveStorageUrl(
-      _profile['avatar_url']?.toString() ?? _profile['avatar']?.toString(),
-    );
-    if (avatarUrl != null && avatarUrl.isNotEmpty) {
-      return Image.network(
-        avatarUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _avatarFallback(name),
-      );
-    }
-    return Image.asset(
-      'assets/images/profile_avatar_badge.png',
-      fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => _avatarFallback(name),
-    );
-  }
-
-  Widget _avatarFallback(String name) {
-    return Container(
-      color: const Color(0xFFDCE8FF),
-      alignment: Alignment.center,
-      child: Text(
-        name.isEmpty ? '?' : name[0].toUpperCase(),
-        style: const TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.w700,
-          color: AppTheme.primaryBlue,
-        ),
-      ),
+    return EmployeeAvatarImage(
+      api: widget.api,
+      profile: _profile,
+      name: name,
+      size: 88,
     );
   }
 }

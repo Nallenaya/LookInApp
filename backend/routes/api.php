@@ -18,6 +18,7 @@ Route::middleware(['auth:sanctum', 'role:hrd,karyawan'])->group(function () {
     Route::put('/profile', [ProfileController::class, 'update']);
     Route::get('/profile/avatar', [ProfileController::class, 'avatar']);
     Route::post('/profile/avatar', [ProfileController::class, 'uploadAvatar']);
+    Route::get('/users/{user}/avatar', [ProfileController::class, 'userAvatar']);
 
     Route::get('/face/status', [FaceEnrollmentController::class, 'status']);
     Route::post('/face/enroll', [FaceEnrollmentController::class, 'enroll']);
@@ -33,6 +34,7 @@ Route::middleware(['auth:sanctum', 'role:hrd,karyawan'])->group(function () {
     Route::post('/attendance/check-out', [PresensiController::class, 'checkOut']);
     Route::get('/requests', [EmployeeRequestController::class, 'index']);
     Route::post('/requests', [EmployeeRequestController::class, 'store']);
+    Route::get('/requests/{employeeRequest}/attachment', [EmployeeRequestController::class, 'attachment']);
 });
 
 Route::middleware(['auth:sanctum', 'role:hrd'])->patch(

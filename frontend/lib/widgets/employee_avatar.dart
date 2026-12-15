@@ -19,13 +19,8 @@ class EmployeeAvatarImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatarPath =
-        profile['avatar']?.toString() ?? profile['avatar_url']?.toString();
-    if (avatarPath == null || avatarPath.isEmpty) return _fallback();
-
-    final avatarUrl = Uri.parse(api.avatarImageUrl)
-        .replace(queryParameters: {'v': avatarPath})
-        .toString();
+    final avatarUrl = api.avatarEndpointForUser(profile);
+    if (avatarUrl == null || avatarUrl.isEmpty) return _fallback();
 
     return Image.network(
       avatarUrl,
@@ -60,16 +55,31 @@ class UserAvatarBadge extends StatelessWidget {
     super.key,
     required this.name,
     this.avatarUrl,
+    this.api,
+    this.user,
     this.radius = 20,
   });
 
   final String name;
   final String? avatarUrl;
+  final ApiService? api;
+  final Map<String, dynamic>? user;
   final double radius;
 
   @override
   Widget build(BuildContext context) {
     final size = radius * 2;
+    if (api != null && user != null) {
+      return ClipOval(
+        child: EmployeeAvatarImage(
+          api: api!,
+          profile: user!,
+          name: name,
+          size: size,
+        ),
+      );
+    }
+
     final cleanUrl = avatarUrl?.trim();
     if (cleanUrl == null || cleanUrl.isEmpty) {
       return _fallback(size);
@@ -81,6 +91,7 @@ class UserAvatarBadge extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
+        headers: api?.authorizationHeaders,
         errorBuilder: (_, _, _) => _fallback(size),
       ),
     );

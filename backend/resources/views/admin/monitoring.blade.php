@@ -300,11 +300,12 @@
                         @php
                             $badgeClass = match($act['status']) {
                                 'Bekerja' => 'badge-bekerja',
+                                'Bekerja (Telat)' => 'badge-izin',
                                 'Belum Mulai' => 'badge-belum',
                                 'Cuti' => 'badge-cuti',
                                 'Izin' => 'badge-izin',
                                 'Sakit' => 'badge-sakit',
-                                'Lembur' => 'badge-lembur',
+                                'Lembur', 'Selesai (Lembur)' => 'badge-lembur',
                                 default => 'badge-selesai',
                             };
                         @endphp

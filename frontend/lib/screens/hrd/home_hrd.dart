@@ -12,6 +12,11 @@ class HrdHomePanel extends StatelessWidget {
     required this.dashboard,
     required this.onRefresh,
     required this.onSeeRequests,
+    this.todayAttendance,
+    this.savingAttendance = false,
+    this.onClockAction,
+    this.onOpenHistory,
+    this.onAvatarTap,
   });
 
   final ApiService? api;
@@ -19,6 +24,11 @@ class HrdHomePanel extends StatelessWidget {
   final Map<String, dynamic> dashboard;
   final Future<void> Function() onRefresh;
   final VoidCallback onSeeRequests;
+  final Map<String, dynamic>? todayAttendance;
+  final bool savingAttendance;
+  final ValueChanged<String>? onClockAction;
+  final VoidCallback? onOpenHistory;
+  final VoidCallback? onAvatarTap;
 
   @override
   Widget build(BuildContext context) {
@@ -42,89 +52,35 @@ class HrdHomePanel extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          // Top LookIn Logo
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: LookInLogo(),
-            ),
+          // Top LookIn Logo & Profile Avatar
+          HrdTopBar(
+            showAvatar: true,
+            api: api,
+            profile: profile,
+            onAvatarTap: onAvatarTap,
           ),
+          const SizedBox(height: 12),
 
           // User Greeting Row
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.white,
-                child: ClipOval(
-                  child: () {
-                    final rawAvatar =
-                        profile['avatar_url']?.toString() ??
-                        profile['avatar']?.toString();
-                    final resolved = api?.resolveStorageUrl(rawAvatar) ??
-                        (rawAvatar != null &&
-                                (rawAvatar.startsWith('http://') ||
-                                    rawAvatar.startsWith('https://'))
-                            ? rawAvatar
-                            : null);
-                    if (resolved != null && resolved.isNotEmpty) {
-                      return Image.network(
-                        resolved,
-                        width: 52,
-                        height: 52,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Image.asset(
-                          'assets/images/avatar_hrd.png',
-                          width: 52,
-                          height: 52,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.person,
-                            size: 32,
-                            color: HrdTheme.textDark,
-                          ),
-                        ),
-                      );
-                    }
-                    return Image.asset(
-                      'assets/images/avatar_hrd.png',
-                      width: 52,
-                      height: 52,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.person,
-                        size: 32,
-                        color: HrdTheme.textDark,
-                      ),
-                    );
-                  }(),
+              Text(
+                '${_greeting(now.hour)}, ${profile['name'] ?? 'HRD'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: HrdTheme.primaryBlue,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${_greeting(now.hour)}, ${profile['name'] ?? 'HRD'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: HrdTheme.primaryBlue,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      profile['division']?.toString() ?? 'Divisi SDM',
-                      style: const TextStyle(
-                        color: HrdTheme.textGrey,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 2),
+              Text(
+                profile['division']?.toString() ?? 'Divisi SDM',
+                style: const TextStyle(
+                  color: HrdTheme.textGrey,
+                  fontSize: 13,
                 ),
               ),
             ],
@@ -140,7 +96,17 @@ class HrdHomePanel extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
+
+          if (onClockAction != null) ...[
+            _HrdPersonalAttendanceCard(
+              todayAttendance: todayAttendance,
+              saving: savingAttendance,
+              onClockAction: onClockAction!,
+              onOpenHistory: onOpenHistory,
+            ),
+            const SizedBox(height: 12),
+          ],
 
           // Main Attendance Summary Card
           _AttendanceSummaryCard(
@@ -483,6 +449,220 @@ String _formattedDate(DateTime date) {
     'Des',
   ];
   return '${weekdays[date.weekday - 1]}, ${date.day.toString().padLeft(2, '0')} ${months[date.month - 1]} ${date.year}';
+}
+
+class _HrdPersonalAttendanceCard extends StatelessWidget {
+  const _HrdPersonalAttendanceCard({
+    required this.todayAttendance,
+    required this.saving,
+    required this.onClockAction,
+    this.onOpenHistory,
+  });
+
+  final Map<String, dynamic>? todayAttendance;
+  final bool saving;
+  final ValueChanged<String> onClockAction;
+  final VoidCallback? onOpenHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    final att = todayAttendance;
+    final hasIn = att != null && att['jam_masuk'] != null;
+    final hasOut = att != null && att['jam_pulang'] != null;
+    final inTime = _shortClock(att?['jam_masuk']?.toString()) ?? '--:--';
+    final outTime = _shortClock(att?['jam_pulang']?.toString()) ?? '--:--';
+    final isLate = att?['is_late'] == true;
+    final lateMinutes = att?['late_minutes'] ?? 0;
+    final isOvertime = att?['is_overtime'] == true;
+    final overtimeMinutes = att?['overtime_minutes'] ?? 0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: HrdTheme.cardShadow,
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Presensi Saya Hari Ini',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: HrdTheme.textDark,
+                  ),
+                ),
+              ),
+              if (onOpenHistory != null)
+                GestureDetector(
+                  onTap: onOpenHistory,
+                  child: const Text(
+                    'Riwayat >',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: HrdTheme.primaryBlue,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _HrdTimeChip(
+                  label: 'Jam Masuk',
+                  value: inTime,
+                  badgeText: hasIn && isLate ? 'Telat ${lateMinutes}m' : null,
+                  badgeBg: const Color(0xFFFFF3E0),
+                  badgeColor: const Color(0xFFE65100),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _HrdTimeChip(
+                  label: 'Jam Pulang',
+                  value: outTime,
+                  badgeText:
+                      hasOut && isOvertime ? 'Lembur ${overtimeMinutes}m' : null,
+                  badgeBg: const Color(0xFFEDE9FE),
+                  badgeColor: const Color(0xFF5B21B6),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed:
+                      saving || hasIn ? null : () => onClockAction('check-in'),
+                  icon: const Icon(Icons.login, size: 17),
+                  label: const Text('Clock In'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    disabledBackgroundColor: const Color(0xFFE5E7EB),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed:
+                      saving || !hasIn || hasOut
+                          ? null
+                          : () => onClockAction('check-out'),
+                  icon: const Icon(Icons.logout, size: 17),
+                  label: const Text('Clock Out'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFEF4444),
+                    disabledBackgroundColor: const Color(0xFFE5E7EB),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String? _shortClock(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final parts = raw.trim().split(':');
+    if (parts.length < 2) return raw;
+    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+  }
+}
+
+class _HrdTimeChip extends StatelessWidget {
+  const _HrdTimeChip({
+    required this.label,
+    required this.value,
+    this.badgeText,
+    this.badgeBg,
+    this.badgeColor,
+  });
+
+  final String label;
+  final String value;
+  final String? badgeText;
+  final Color? badgeBg;
+  final Color? badgeColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: HrdTheme.textGrey),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: HrdTheme.textDark,
+                ),
+              ),
+              if (badgeText != null) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      badgeText!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: badgeColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 String _timeAgo(dynamic value) {

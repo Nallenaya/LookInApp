@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\EmployeeRequest;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +21,37 @@ class EmployeeRequestController
             $query->where('user_id', $request->user()->id);
         }
 
-        return response()->json(['data' => $query->get()]);
+        $annualQuota = 10;
+        $yearStart = now()->startOfYear();
+        $yearEnd = now()->endOfYear();
+        $usedCutiDays = 0;
+
+        $approvedCuti = EmployeeRequest::query()
+            ->where('user_id', $request->user()->id)
+            ->where('type', 'cuti')
+            ->where('status', 'approved')
+            ->whereDate('start_date', '<=', $yearEnd->toDateString())
+            ->where(fn ($dateQuery) => $dateQuery
+                ->whereNull('end_date')
+                ->orWhereDate('end_date', '>=', $yearStart->toDateString()))
+            ->get(['start_date', 'end_date']);
+
+        foreach ($approvedCuti as $cuti) {
+            $start = Carbon::parse($cuti->start_date)->startOfDay()->max($yearStart->copy()->startOfDay());
+            $end = Carbon::parse($cuti->end_date ?? $cuti->start_date)->startOfDay()->min($yearEnd->copy()->startOfDay());
+            if ($end->gte($start)) {
+                $usedCutiDays += (int) $start->diffInDays($end) + 1;
+            }
+        }
+
+        return response()->json([
+            'data' => $query->get(),
+            'leave_balance' => [
+                'annual_quota' => $annualQuota,
+                'used_days' => $usedCutiDays,
+                'remaining_days' => max(0, $annualQuota - $usedCutiDays),
+            ],
+        ]);
     }
 
     public function store(Request $request)
@@ -110,6 +142,23 @@ class EmployeeRequestController
             'message' => 'Keputusan pengajuan tersimpan.',
             'data' => $employeeRequest->fresh()->load('user:id,name,email,avatar,division,position'),
         ]);
+    }
+
+    public function attachment(Request $request, EmployeeRequest $employeeRequest)
+    {
+        $user = $request->user();
+        abort_unless(
+            $user->role === 'hrd' || $employeeRequest->user_id === $user->id,
+            403
+        );
+
+        $path = $employeeRequest->attachment;
+        abort_unless($path && Storage::disk('public')->exists($path), 404);
+
+        return Storage::disk('public')->response(
+            $path,
+            $employeeRequest->attachment_original_name ?: basename($path)
+        );
     }
 
 }

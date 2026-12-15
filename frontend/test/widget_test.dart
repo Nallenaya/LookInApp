@@ -256,6 +256,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump();
 
+    // Before Clock In, Clock Out must not be clickable.
+    await tester.tap(find.text('Clock Out'));
+    await tester.pump();
+    expect(api.actions, isEmpty);
+    expect(cameraOpens, 0);
+
     await tester.tap(find.text('Clock In'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -263,6 +269,12 @@ void main() {
     expect(api.actions, ['check-in']);
     expect(cameraOpens, 1);
     expect(api.photoBytes, [1, 2, 3]);
+
+    // After Clock In, Clock In cannot be clicked again.
+    await tester.tap(find.text('Clock In'));
+    await tester.pump();
+    expect(api.actions, ['check-in']);
+    expect(cameraOpens, 1);
 
     await tester.tap(find.text('Clock Out'));
     await tester.pump();
@@ -272,6 +284,12 @@ void main() {
     expect(cameraOpens, 2);
     expect(api.photoBytes, [1, 2, 3]);
     expect(api.photoFileNames, hasLength(2));
+
+    // After Clock Out, Clock Out cannot be clicked again.
+    await tester.tap(find.text('Clock Out'));
+    await tester.pump();
+    expect(api.actions, ['check-in', 'check-out']);
+    expect(cameraOpens, 2);
   });
 
   testWidgets('canceling the camera does not record attendance', (
@@ -449,6 +467,7 @@ void main() {
   });
 
   _registerPdfPreviewTest();
+  _registerHrdPersonalAttendanceAndOverflowTests();
 }
 
 class _EmployeeDashboardApiStub extends ApiService {
@@ -698,4 +717,275 @@ void _registerPdfPreviewTest() {
       expect(find.text('surat_dokter.pdf'), findsWidgets);
     },
   );
+}
+
+class _LongAttachmentApprovalsApiStub extends ApiService {
+  @override
+  Future<List<Map<String, dynamic>>> requests() async => [
+    {
+      'id': 9,
+      'type': 'sakit',
+      'status': 'pending',
+      'start_date': '2026-12-15',
+      'end_date': '2026-12-16',
+      'reason': 'Demam tinggi',
+      'attachment': 'attachments/surat_keterangan_dokter_sakit_rawat_inap_panjang_banget_2026.pdf',
+      'attachment_original_name':
+          'surat_keterangan_dokter_sakit_rawat_inap_rumah_sakit_umum_2026.pdf',
+      'user': {
+        'name': 'Nallenaya',
+        'division': 'Programmer',
+        'avatar_url': '',
+      },
+    },
+  ];
+}
+
+void _registerHrdPersonalAttendanceAndOverflowTests() {
+  testWidgets(
+    'HrdHomePanel displays personal attendance card with clock actions and badges',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      String? tappedAction;
+      var openedHistory = false;
+
+      Widget buildPanel(Map<String, dynamic>? attendance) {
+        return MaterialApp(
+          home: Scaffold(
+            body: HrdHomePanel(
+              profile: const {'name': 'HRD Integrasi', 'position': 'HR Manager'},
+              dashboard: const {
+                'summary': {
+                  'employee_count': 4,
+                  'present_count': 3,
+                  'late_count': 1,
+                  'pending_requests': 1,
+                  'on_leave_count': 0,
+                  'attendance_rate': 75,
+                },
+                'notifications': [],
+              },
+              todayAttendance: attendance,
+              onRefresh: () async {},
+              onSeeRequests: () {},
+              onClockAction: (action) => tappedAction = action,
+              onOpenHistory: () => openedHistory = true,
+            ),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(buildPanel(null));
+      expect(find.text('Presensi Saya Hari Ini'), findsOneWidget);
+      await tester.tap(find.text('Clock In'));
+      expect(tappedAction, 'check-in');
+
+      await tester.tap(find.text('Riwayat >'));
+      expect(openedHistory, isTrue);
+
+      await tester.pumpWidget(
+        buildPanel(const {
+          'tanggal': '2026-12-15',
+          'jam_masuk': '08:15:00',
+          'jam_pulang': '17:30:00',
+          'is_late': true,
+          'late_minutes': 15,
+          'is_overtime': true,
+          'overtime_minutes': 30,
+        }),
+      );
+
+      expect(find.text('08:15'), findsOneWidget);
+      expect(find.text('17:30'), findsOneWidget);
+      expect(find.text('Telat 15m'), findsOneWidget);
+      expect(find.text('Lembur 30m'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HrdApprovalsPanel handles long PDF attachment filenames without overflow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HrdApprovalsPanel(
+              api: _LongAttachmentApprovalsApiStub(),
+              onChanged: () async {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'surat_keterangan_dokter_sakit_rawat_inap_rumah_sakit_umum_2026.pdf',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'ApiService resolves per-user avatar endpoint when user id is present',
+    () {
+      final api = ApiService();
+      api.setBaseUrl('http://127.0.0.1:8000');
+
+      expect(
+        api.avatarEndpointForUser({'id': 7, 'avatar': 'avatars/foto.jpg'}),
+        'http://127.0.0.1:8000/api/users/7/avatar?v=avatars%2Ffoto.jpg',
+      );
+      expect(
+        api.avatarEndpointForUser({'avatar': 'avatars/saya.jpg'}),
+        'http://127.0.0.1:8000/api/profile/avatar?v=avatars%2Fsaya.jpg',
+      );
+      expect(api.avatarEndpointForUser({'id': 7}), isNull);
+    },
+  );
+
+  testWidgets(
+    'HrdTopBar aligns logo and profile avatar cleanly across HRD and employee views',
+    (WidgetTester tester) async {
+      var tapped = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: HrdTopBar(
+                showAvatar: true,
+                profile: const {'name': 'Nallenaya'},
+                onAvatarTap: () => tapped = true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final barBox = tester.getRect(find.byType(HrdTopBar));
+      expect(barBox.left, 16);
+      expect(barBox.height, 40);
+      expect(find.bySemanticsLabel('LookIn'), findsOneWidget);
+      expect(find.text('N'), findsOneWidget);
+
+      await tester.tap(find.text('N'));
+      expect(tapped, isTrue);
+    },
+  );
+
+  testWidgets(
+    'employee screens show approved leave status, prevent clock-in, and deduct leave quota',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final api = _ApprovedLeaveApiStub();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EmployeeHomePanel(api: api, onRequest: (_) {}),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.text('Status hari ini: Cuti (Disetujui HRD) — Acara keluarga'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Clock In'));
+      await tester.pump();
+      expect(api.clockActions, isEmpty);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: EmployeeHistoryPanel(api: api)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Cuti (Disetujui HRD)'), findsOneWidget);
+      expect(find.text('Acara keluarga'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: EmployeeRequestsPanel(api: api)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Sisa Cuti: 7'), findsOneWidget);
+    },
+  );
+}
+
+class _ApprovedLeaveApiStub extends ApiService {
+  final List<String> clockActions = [];
+
+  static String get _todayKey {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Map<String, Map<String, dynamic>> get lastAttendanceLeaveDays => {
+    _todayKey: {
+      'request_id': 1,
+      'type': 'cuti',
+      'label': 'Cuti',
+      'reason': 'Acara keluarga',
+    },
+  };
+
+  @override
+  Map<String, dynamic>? get lastLeaveBalance => {
+    'annual_quota': 10,
+    'used_days': 3,
+    'remaining_days': 7,
+  };
+
+  @override
+  Future<Map<String, dynamic>> profile() async => {'name': 'Nallenaya'};
+
+  @override
+  Future<List<Map<String, dynamic>>> attendance(String month) async => [];
+
+  @override
+  Future<Map<String, dynamic>> recordAttendance(
+    String action, {
+    List<int>? photoBytes,
+    String? photoFileName,
+  }) async {
+    clockActions.add(action);
+    return {};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> requests() async => [
+    {
+      'id': 1,
+      'type': 'cuti',
+      'status': 'approved',
+      'start_date': _todayKey,
+      'end_date': _todayKey,
+      'reason': 'Acara keluarga',
+    },
+  ];
 }

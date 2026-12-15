@@ -5,6 +5,8 @@ import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/camera/camera_capture.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/employee_avatar.dart';
+import '../karyawan/riwayat_karyawan.dart';
 import '../shared/change_password_screen.dart';
 import '../shared/face_enrollment_screen.dart';
 import '../shared/my_profile_screen.dart';
@@ -18,12 +20,14 @@ class HrdProfilePanel extends StatefulWidget {
     required this.onEdit,
     required this.onLogout,
     this.onProfileChanged,
+    this.onOpenHistory,
   });
 
   final ApiService api;
   final VoidCallback onEdit;
   final VoidCallback onLogout;
   final VoidCallback? onProfileChanged;
+  final VoidCallback? onOpenHistory;
 
   @override
   State<HrdProfilePanel> createState() => _HrdProfilePanelState();
@@ -180,6 +184,27 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
     );
   }
 
+  void _navigateToHistory() {
+    if (widget.onOpenHistory != null) {
+      widget.onOpenHistory!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: HrdTheme.scaffoldBg,
+          appBar: AppBar(
+            backgroundColor: HrdTheme.scaffoldBg,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            title: const Text('Riwayat Presensi Saya'),
+          ),
+          body: EmployeeHistoryPanel(api: widget.api),
+        ),
+      ),
+    );
+  }
+
   void _navigateToFaceEnrollment() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -296,7 +321,7 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
                 width: 230,
                 height: 44,
                 child: FilledButton(
-                  onPressed: _navigateToMyProfile,
+                  onPressed: widget.onEdit,
                   style: FilledButton.styleFrom(
                     backgroundColor: HrdTheme.primaryBlue,
                     shape: RoundedRectangleBorder(
@@ -346,6 +371,11 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
               _menuTile(
                 title: 'Registrasi Wajah',
                 onTap: _navigateToFaceEnrollment,
+              ),
+              const Divider(height: 1, color: Color(0xFFF3F4F6)),
+              _menuTile(
+                title: 'Riwayat Presensi Saya',
+                onTap: _navigateToHistory,
               ),
               const Divider(height: 1, color: Color(0xFFF3F4F6)),
               _menuTile(
@@ -412,35 +442,11 @@ class _HrdProfilePanelState extends State<HrdProfilePanel> {
   }
 
   Widget _buildAvatarImage(String name) {
-    final avatarUrl = widget.api.resolveStorageUrl(
-      _profile['avatar_url']?.toString() ?? _profile['avatar']?.toString(),
-    );
-    if (avatarUrl != null && avatarUrl.isNotEmpty) {
-      return Image.network(
-        avatarUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _avatarFallback(name),
-      );
-    }
-    return Image.asset(
-      'assets/images/profile_avatar_badge.png',
-      fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => _avatarFallback(name),
-    );
-  }
-
-  Widget _avatarFallback(String name) {
-    return Container(
-      color: const Color(0xFFDCE8FF),
-      alignment: Alignment.center,
-      child: Text(
-        name.isEmpty ? '?' : name[0].toUpperCase(),
-        style: const TextStyle(
-          fontSize: 36,
-          fontWeight: FontWeight.w700,
-          color: HrdTheme.primaryBlue,
-        ),
-      ),
+    return EmployeeAvatarImage(
+      api: widget.api,
+      profile: _profile,
+      name: name,
+      size: 104,
     );
   }
 }

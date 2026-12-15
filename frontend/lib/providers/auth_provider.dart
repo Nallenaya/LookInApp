@@ -126,7 +126,7 @@ class AuthProvider with ChangeNotifier {
     await prefs.remove('token');
     await prefs.remove('role');
     await prefs.remove('user_id');
-    await prefs.remove('saved_email');
+    await prefs.remove('saved_username');
     await prefs.remove('saved_password');
     _token = null;
     _role = null;

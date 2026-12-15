@@ -403,6 +403,9 @@
             <a href="{{ route('admin.laporan') }}" class="{{ request()->routeIs('admin.laporan') ? 'active' : '' }}">
                 Laporan
             </a>
+            <a href="{{ route('admin.sessions') }}" class="{{ request()->routeIs('admin.sessions*') ? 'active' : '' }}">
+                Sesi Absen
+            </a>
             <a href="{{ route('admin.registrasi-wajah') }}" class="{{ request()->routeIs('admin.registrasi-wajah') ? 'active' : '' }}">
                 Registrasi Wajah
             </a>
