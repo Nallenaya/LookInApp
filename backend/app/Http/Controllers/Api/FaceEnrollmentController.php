@@ -9,6 +9,7 @@ use App\Services\FaceRecognition\DeepFaceRecognitionProvider;
 use App\Services\FaceRecognition\FaceRecognitionException;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 class FaceEnrollmentController
 {
@@ -59,7 +60,22 @@ class FaceEnrollmentController
                 }
 
                 if ($provider instanceof DeepFaceRecognitionProvider) {
-                    $provider->enroll($user, $image, (string) $request->input('pose', 'front'));
+                    $pose = (string) $request->input('pose', 'front');
+                    $provider->enroll($user, $image, $pose);
+
+                    $poseColumn = match (strtolower(trim($pose))) {
+                        'left', 'kiri', 'samping_kiri' => 'face_samping_kiri',
+                        'right', 'kanan', 'samping_kanan' => 'face_samping_kanan',
+                        'down', 'menunduk' => 'face_menunduk',
+                        'up', 'menengadah', 'mengadah' => 'face_menengadah',
+                        default => 'face_depan',
+                    };
+                    $storedFacePath = $image->store('faces', 'public');
+                    $oldPath = $user->{$poseColumn};
+                    if (is_string($oldPath) && $oldPath !== '' && ! str_starts_with($oldPath, 'assets/') && Storage::disk('public')->exists($oldPath)) {
+                        Storage::disk('public')->delete($oldPath);
+                    }
+                    $user->forceFill([$poseColumn => $storedFacePath])->save();
                 } else {
                     $provider->enroll($user, $image);
                     $user->forceFill([

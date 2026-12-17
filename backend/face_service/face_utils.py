@@ -40,7 +40,7 @@ class FaceDetector:
         self.fallback_backend = fallback_backend if fallback_backend != prefer else None
         if min_confidence is None:
             self.min_confidence = 0.85 if self.kind in ("mtcnn", "retinaface") else (
-                0.55 if self.kind == "yunet" else 0.25
+                0.48 if self.kind == "yunet" else 0.25
             )
         else:
             self.min_confidence = float(min_confidence)
@@ -160,7 +160,7 @@ def extract_face_with_box(detector, bgr, faces=None):
     main_box = faces[0]["box"]
     if len(faces) > 1:
         b0, b1 = faces[0]["box"], faces[1]["box"]
-        if b1[2] * b1[3] > 0.4 * b0[2] * b0[3]:
+        if b1[2] * b1[3] > 0.15 * b0[2] * b0[3]:
             return main_box, None, "LEBIH_DARI_SATU_WAJAH", 0.0
     if min(main_box[2], main_box[3]) < MIN_FACE_PX:
         return main_box, None, "WAJAH_TERLALU_KECIL", 0.0

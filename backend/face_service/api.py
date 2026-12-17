@@ -7,6 +7,7 @@ oleh backend Laravel dari token login, bukan dikirim mentah dari aplikasi Flutte
 
 Dengan Full DeepFace, foto yang didaftarkan lewat /register langsung dideteksi,
 di-align, dan diekstrak embedding-nya ke template sehingga karyawan baru bisa langsung presensi."""
+import io
 import os
 import subprocess
 import sys
@@ -20,6 +21,7 @@ import numpy as np
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from PIL import Image, ImageOps
 
 from config import (API_KEY, BASE_DIR, DEEPFACE_DETECTOR, DEEPFACE_MODEL,
                     MIN_REGISTER_POSES, PROC_DIR, REGISTER_CONSISTENCY_THRESHOLD,
@@ -146,12 +148,23 @@ def _auth(key):
         raise HTTPException(401, "API key salah")
 
 
+def _decode_bgr_with_exif(data: bytes):
+    """Decode bytes gambar menjadi BGR dan hormati orientasi EXIF (kamera HP/galeri)."""
+    try:
+        with Image.open(io.BytesIO(data)) as pil_img:
+            transposed = ImageOps.exif_transpose(pil_img)
+            rgb = transposed.convert("RGB")
+            return cv2.cvtColor(np.asarray(rgb, dtype=np.uint8), cv2.COLOR_RGB2BGR)
+    except Exception:
+        arr = np.frombuffer(data, np.uint8)
+        return cv2.imdecode(arr, cv2.IMREAD_COLOR)
+
+
 def _read(upload: UploadFile):
     data = upload.file.read()
     if not data:
         raise HTTPException(400, "File gambar kosong")
-    arr = np.frombuffer(data, np.uint8)
-    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    bgr = _decode_bgr_with_exif(data)
     if bgr is None:
         raise HTTPException(400, "File bukan gambar yang valid")
     return bgr
@@ -161,8 +174,7 @@ def _detect_face_bytes(data: bytes, return_bgr=False):
     """Deteksi + align + crop + cek kualitas DeepFace dari bytes."""
     if not data:
         return (None, "FILE_KOSONG", 0.0, None) if return_bgr else (None, "FILE_KOSONG", 0.0)
-    arr = np.frombuffer(data, np.uint8)
-    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    bgr = _decode_bgr_with_exif(data)
     if bgr is None:
         return (None, "FILE_TIDAK_VALID", 0.0, None) if return_bgr else (None, "FILE_TIDAK_VALID", 0.0)
     with _INFER_LOCK:

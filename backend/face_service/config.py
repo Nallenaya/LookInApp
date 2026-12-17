@@ -96,7 +96,7 @@ def consistency_threshold_for(model_name: str = DEEPFACE_MODEL) -> float:
     env_val = os.getenv("REGISTER_CONSISTENCY_THRESHOLD", "").strip()
     if env_val:
         return float(env_val)
-    return round(max(0.42, fallback_threshold_for(model_name) - 0.10), 4)
+    return round(max(0.55, fallback_threshold_for(model_name) - 0.03), 4)
 
 
 MIN_REGISTER_POSES = int(os.getenv("MIN_REGISTER_POSES", "1"))

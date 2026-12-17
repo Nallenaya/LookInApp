@@ -562,11 +562,13 @@ class AdminWebController extends Controller
         // Store face photos if uploaded
         $angles = ['face_depan', 'face_samping_kiri', 'face_samping_kanan', 'face_menunduk', 'face_menengadah'];
         $poseFiles = [];
+        $storedFaces = [];
         foreach ($angles as $angle) {
             if ($request->hasFile($angle)) {
                 $uploaded = $request->file($angle);
                 $path = $uploaded->store('faces', 'public');
                 $userData[$angle] = $path;
+                $storedFaces[$angle] = $path;
                 $poseFiles[$angle] = $uploaded;
             } else {
                 // If not uploaded, set default asset
@@ -576,6 +578,18 @@ class AdminWebController extends Controller
 
         $user = User::create($userData);
         $syncWarning = $this->syncFaceService($user, $poseFiles, $request);
+
+        if ($syncWarning !== null && str_contains(strtolower($syncWarning), 'ditolak')) {
+            $resetColumns = [];
+            foreach ($storedFaces as $angle => $storedPath) {
+                Storage::disk('public')->delete($storedPath);
+                $resetColumns[$angle] = 'assets/design/' . str_replace('_', '-', $angle) . '.png';
+            }
+            $user->forceFill($resetColumns)->save();
+
+            return redirect()->route('admin.karyawan.detail', $user->id)
+                ->with('error', $syncWarning);
+        }
 
         $redirect = redirect()->route('admin.karyawan.detail', $user->id)
             ->with('success', 'Karyawan dan data wajah berhasil didaftarkan!');
