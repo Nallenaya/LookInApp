@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'LookIn Admin')</title>
+    <link rel="icon" type="image/png" href="{{ asset('assets/design/favicon.png') }}?v=2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -141,13 +142,18 @@
             display: flex;
             align-items: center;
             justify-content: flex-end;
-            position: sticky;
-            top: 0;
+            position: relative;
             z-index: 90;
             background: transparent;
         }
 
         .topbar-profile {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .topbar-profile-btn {
             display: flex;
             align-items: center;
             gap: 12px;
@@ -155,15 +161,23 @@
             color: var(--text-main);
             font-weight: 600;
             font-size: 15px;
-            position: relative;
             cursor: pointer;
             padding: 6px 12px;
             border-radius: var(--radius-sm);
+            border: none;
+            background: transparent;
+            font-family: inherit;
             transition: background 0.15s ease;
         }
 
-        .topbar-profile:hover {
+        .topbar-profile-btn:hover {
             background: rgba(255, 255, 255, 0.7);
+        }
+
+        .topbar-profile-btn:focus-visible,
+        .dropdown-item:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
         }
 
         .topbar-avatar {
@@ -385,7 +399,7 @@
     <aside class="sidebar">
         <div class="sidebar-brand">
             <a href="{{ route('admin.dashboard') }}">
-                <img src="{{ asset('assets/design/lookin-logo.png') }}" alt="LookIn Logo">
+                <img src="{{ asset('assets/design/lookin-logo.png') }}?v=2" width="189" height="38" alt="LookIn Logo">
             </a>
         </div>
 
@@ -427,17 +441,19 @@
     <!-- Main Shell -->
     <div class="main-shell">
         <header class="topbar">
-            <div class="topbar-profile" id="profileDropdownBtn">
-                <img src="{{ auth()->user()->avatar_url ?: asset('assets/design/avatar-small.png') }}" alt="Foto profil {{ auth()->user()->name ?? 'Admin' }}" class="topbar-avatar" onerror="this.src='{{ asset('assets/design/jane-cooper.png') }}'">
-                <span>{{ auth()->user()->name ?? 'Jane Cooper' }}</span>
-                <span class="topbar-chevron">▼</span>
+            <div class="topbar-profile">
+                <button type="button" class="topbar-profile-btn" id="profileDropdownBtn" aria-haspopup="menu" aria-expanded="false">
+                    <img src="{{ auth()->user()->avatar_url ?: asset('assets/design/avatar-small.png') }}" width="42" height="42" alt="Foto profil {{ auth()->user()->name ?? 'Admin' }}" class="topbar-avatar" onerror="this.src='{{ asset('assets/design/jane-cooper.png') }}'">
+                    <span>{{ auth()->user()->name ?? 'Jane Cooper' }}</span>
+                    <span class="topbar-chevron" aria-hidden="true">▼</span>
+                </button>
 
-                <div class="dropdown-menu" id="profileDropdown">
-                    <a href="{{ route('admin.akun') }}" class="dropdown-item">Akun Saya</a>
-                    <a href="{{ route('admin.akun') }}?tab=password" class="dropdown-item">Ganti Password</a>
+                <div class="dropdown-menu" id="profileDropdown" role="menu">
+                    <a href="{{ route('admin.akun') }}" class="dropdown-item" role="menuitem">Akun Saya</a>
+                    <a href="{{ route('admin.akun') }}?tab=password" class="dropdown-item" role="menuitem">Ganti Password</a>
                     <form method="POST" action="{{ route('admin.logout') }}">
                         @csrf
-                        <button type="submit" class="dropdown-item" style="color: var(--danger);">Log out</button>
+                        <button type="submit" class="dropdown-item" role="menuitem" style="color: var(--danger);">Log out</button>
                     </form>
                 </div>
             </div>
@@ -474,12 +490,25 @@
         const dropdownBtn = document.getElementById('profileDropdownBtn');
         const dropdownMenu = document.getElementById('profileDropdown');
         if (dropdownBtn && dropdownMenu) {
+            const closeDropdown = () => {
+                dropdownMenu.classList.remove('show');
+                dropdownBtn.setAttribute('aria-expanded', 'false');
+            };
             dropdownBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                dropdownMenu.classList.toggle('show');
+                const isOpen = dropdownMenu.classList.toggle('show');
+                dropdownBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             });
-            document.addEventListener('click', () => {
-                dropdownMenu.classList.remove('show');
+            document.addEventListener('click', (e) => {
+                if (!dropdownMenu.contains(e.target) && !dropdownBtn.contains(e.target)) {
+                    closeDropdown();
+                }
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && dropdownMenu.classList.contains('show')) {
+                    closeDropdown();
+                    dropdownBtn.focus();
+                }
             });
         }
     </script>

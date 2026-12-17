@@ -518,9 +518,9 @@ class RoleFeaturesTest extends TestCase
 
         $this->getJson('/api/requests')
             ->assertOk()
-            ->assertJsonPath('leave_balance.annual_quota', 10)
+            ->assertJsonPath('leave_balance.annual_quota', 12)
             ->assertJsonPath('leave_balance.used_days', 3)
-            ->assertJsonPath('leave_balance.remaining_days', 7);
+            ->assertJsonPath('leave_balance.remaining_days', 9);
     }
 
     public function test_deepface_provider_reports_inconsistent_and_multi_face_rejections_and_rolls_back_admin_face_update(): void

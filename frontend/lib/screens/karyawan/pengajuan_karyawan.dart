@@ -14,6 +14,7 @@ class EmployeeRequestsPanel extends StatefulWidget {
     this.initialRequestType = 'cuti',
     this.requestLaunchId = 0,
     this.avatarVersion = 0,
+    this.isActive = true,
     this.onAvatarTap,
   });
 
@@ -21,6 +22,7 @@ class EmployeeRequestsPanel extends StatefulWidget {
   final String initialRequestType;
   final int requestLaunchId;
   final int avatarVersion;
+  final bool isActive;
   final VoidCallback? onAvatarTap;
 
   @override
@@ -61,7 +63,10 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
   @override
   void didUpdateWidget(covariant EmployeeRequestsPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.avatarVersion != oldWidget.avatarVersion) _load();
+    if (widget.avatarVersion != oldWidget.avatarVersion ||
+        (widget.isActive && !oldWidget.isActive)) {
+      _load();
+    }
     if (widget.requestLaunchId != oldWidget.requestLaunchId &&
         widget.requestLaunchId > 0) {
       setState(() {
@@ -69,6 +74,7 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
             ? widget.initialRequestType
             : 'cuti';
       });
+      _load();
     }
   }
 
@@ -78,12 +84,21 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
     super.dispose();
   }
 
+  static const int _defaultAnnualCutiQuota = 12;
+
+  int get _annualCutiQuota {
+    final fromApi = widget.api.lastLeaveBalance?['annual_quota'];
+    if (fromApi is int && fromApi > 0) return fromApi;
+    if (fromApi is num && fromApi > 0) return fromApi.toInt();
+    return _defaultAnnualCutiQuota;
+  }
+
   int get _remainingCutiDays {
     final fromApi = widget.api.lastLeaveBalance?['remaining_days'];
     if (fromApi is int) return fromApi < 0 ? 0 : fromApi;
     if (fromApi is num) return fromApi < 0 ? 0 : fromApi.toInt();
 
-    const annualQuota = 10;
+    final annualQuota = _annualCutiQuota;
     final currentYear = DateTime.now().year;
     var used = 0;
     for (final req in _requests) {
@@ -189,6 +204,21 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_type == 'cuti') {
+      final startDate = DateTime(_dateRange.start.year, _dateRange.start.month, _dateRange.start.day);
+      final endDate = DateTime(_dateRange.end.year, _dateRange.end.month, _dateRange.end.day);
+      final currentYear = DateTime.now().year;
+      if (startDate.year == currentYear && endDate.year == currentYear) {
+        final requestedDays = endDate.difference(startDate).inDays + 1;
+        if (requestedDays > _remainingCutiDays) {
+          _message(
+            'Sisa kuota cuti tidak mencukupi (tersisa $_remainingCutiDays hari dari $_annualCutiQuota hari/tahun).',
+            isError: true,
+          );
+          return;
+        }
+      }
+    }
     if (_type == 'lembur' &&
         (_endTime.hour * 60 + _endTime.minute) <=
             (_startTime.hour * 60 + _startTime.minute)) {
@@ -326,7 +356,7 @@ class _EmployeeRequestsPanelState extends State<EmployeeRequestsPanel> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  'Sisa Cuti: $_remainingCutiDays',
+                  'Sisa Cuti: $_remainingCutiDays / $_annualCutiQuota hari',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

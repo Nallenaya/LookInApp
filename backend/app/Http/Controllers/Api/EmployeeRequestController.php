@@ -11,6 +11,82 @@ use Illuminate\Validation\Rule;
 
 class EmployeeRequestController
 {
+    public const ANNUAL_CUTI_QUOTA = 12;
+
+    /**
+     * Hitung kuota cuti tahunan (12 hari/tahun) berdasarkan cuti yang sudah disetujui (ACC).
+     *
+     * @return array{annual_quota: int, used_days: int, remaining_days: int, year: int}
+     */
+    public static function leaveBalanceForUser(int $userId, ?int $year = null): array
+    {
+        $targetYear = $year ?? now()->year;
+        $yearStart = Carbon::create($targetYear, 1, 1)->startOfDay();
+        $yearEnd = Carbon::create($targetYear, 12, 31)->startOfDay();
+        $usedCutiDays = 0;
+
+        $approvedCuti = EmployeeRequest::query()
+            ->where('user_id', $userId)
+            ->where('type', 'cuti')
+            ->where('status', 'approved')
+            ->whereDate('start_date', '<=', $yearEnd->toDateString())
+            ->where(fn ($dateQuery) => $dateQuery
+                ->whereNull('end_date')
+                ->orWhereDate('end_date', '>=', $yearStart->toDateString()))
+            ->get(['start_date', 'end_date']);
+
+        foreach ($approvedCuti as $cuti) {
+            $start = Carbon::parse($cuti->start_date)->startOfDay()->max($yearStart->copy());
+            $end = Carbon::parse($cuti->end_date ?? $cuti->start_date)->startOfDay()->min($yearEnd->copy());
+            if ($end->gte($start)) {
+                $usedCutiDays += (int) $start->diffInDays($end) + 1;
+            }
+        }
+
+        return [
+            'annual_quota' => self::ANNUAL_CUTI_QUOTA,
+            'used_days' => $usedCutiDays,
+            'remaining_days' => max(0, self::ANNUAL_CUTI_QUOTA - $usedCutiDays),
+            'year' => $targetYear,
+        ];
+    }
+
+    /**
+     * Validasi apakah sisa kuota cuti mencukupi untuk rentang tanggal yang diajukan.
+     */
+    public static function validateCutiQuota(int $userId, string $startDate, ?string $endDate = null): ?string
+    {
+        $start = Carbon::parse($startDate)->startOfDay();
+        $end = Carbon::parse($endDate ?? $startDate)->startOfDay();
+        if ($end->lt($start)) {
+            return null;
+        }
+
+        for ($year = $start->year; $year <= $end->year; $year++) {
+            $yearStart = Carbon::create($year, 1, 1)->startOfDay();
+            $yearEnd = Carbon::create($year, 12, 31)->startOfDay();
+            $segStart = $start->copy()->max($yearStart);
+            $segEnd = $end->copy()->min($yearEnd);
+            if ($segEnd->lt($segStart)) {
+                continue;
+            }
+
+            $requestedDays = (int) $segStart->diffInDays($segEnd) + 1;
+            $balance = self::leaveBalanceForUser($userId, $year);
+            if ($requestedDays > $balance['remaining_days']) {
+                return sprintf(
+                    'Sisa kuota cuti tahun %d tidak mencukupi (tersisa %d dari %d hari, pengajuan %d hari).',
+                    $year,
+                    $balance['remaining_days'],
+                    $balance['annual_quota'],
+                    $requestedDays
+                );
+            }
+        }
+
+        return null;
+    }
+
     public function index(Request $request)
     {
         $query = EmployeeRequest::query()->with('user:id,name,email,avatar,division,position')->latest();
@@ -21,35 +97,14 @@ class EmployeeRequestController
             $query->where('user_id', $request->user()->id);
         }
 
-        $annualQuota = 10;
-        $yearStart = now()->startOfYear();
-        $yearEnd = now()->endOfYear();
-        $usedCutiDays = 0;
-
-        $approvedCuti = EmployeeRequest::query()
-            ->where('user_id', $request->user()->id)
-            ->where('type', 'cuti')
-            ->where('status', 'approved')
-            ->whereDate('start_date', '<=', $yearEnd->toDateString())
-            ->where(fn ($dateQuery) => $dateQuery
-                ->whereNull('end_date')
-                ->orWhereDate('end_date', '>=', $yearStart->toDateString()))
-            ->get(['start_date', 'end_date']);
-
-        foreach ($approvedCuti as $cuti) {
-            $start = Carbon::parse($cuti->start_date)->startOfDay()->max($yearStart->copy()->startOfDay());
-            $end = Carbon::parse($cuti->end_date ?? $cuti->start_date)->startOfDay()->min($yearEnd->copy()->startOfDay());
-            if ($end->gte($start)) {
-                $usedCutiDays += (int) $start->diffInDays($end) + 1;
-            }
-        }
+        $balance = self::leaveBalanceForUser($request->user()->id);
 
         return response()->json([
             'data' => $query->get(),
             'leave_balance' => [
-                'annual_quota' => $annualQuota,
-                'used_days' => $usedCutiDays,
-                'remaining_days' => max(0, $annualQuota - $usedCutiDays),
+                'annual_quota' => $balance['annual_quota'],
+                'used_days' => $balance['used_days'],
+                'remaining_days' => $balance['remaining_days'],
             ],
         ]);
     }
@@ -103,6 +158,17 @@ class EmployeeRequestController
             $validated['end_time'] = null;
         }
 
+        if ($validated['type'] === 'cuti') {
+            $quotaError = self::validateCutiQuota(
+                $request->user()->id,
+                $validated['start_date'],
+                $validated['end_date'] ?? $validated['start_date']
+            );
+            if ($quotaError !== null) {
+                return response()->json(['message' => $quotaError], 422);
+            }
+        }
+
         $employeeRequest = EmployeeRequest::create([
             ...$validated,
             'attachment' => $attachmentPath,
@@ -132,15 +198,36 @@ class EmployeeRequestController
             'reviewer_note' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        if ($validated['status'] === 'approved' && $employeeRequest->type === 'cuti') {
+            $quotaError = self::validateCutiQuota(
+                $employeeRequest->user_id,
+                (string) $employeeRequest->start_date,
+                $employeeRequest->end_date ? (string) $employeeRequest->end_date : null
+            );
+            if ($quotaError !== null) {
+                return response()->json(['message' => $quotaError], 422);
+            }
+        }
+
         $employeeRequest->update([
             ...$validated,
             'reviewed_by' => $request->user()->id,
             'reviewed_at' => now(),
         ]);
 
+        $leaveBalance = self::leaveBalanceForUser(
+            $employeeRequest->user_id,
+            Carbon::parse($employeeRequest->start_date)->year
+        );
+
         return response()->json([
             'message' => 'Keputusan pengajuan tersimpan.',
             'data' => $employeeRequest->fresh()->load('user:id,name,email,avatar,division,position'),
+            'leave_balance' => [
+                'annual_quota' => $leaveBalance['annual_quota'],
+                'used_days' => $leaveBalance['used_days'],
+                'remaining_days' => $leaveBalance['remaining_days'],
+            ],
         ]);
     }
 

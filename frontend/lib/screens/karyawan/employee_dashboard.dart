@@ -92,6 +92,7 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
         initialRequestType: _requestType,
         requestLaunchId: _requestLaunchId,
         avatarVersion: _avatarVersion,
+        isActive: _selectedIndex == 2,
         onAvatarTap: () => setState(() {
           _selectedIndex = 3;
           _editingProfile = false;

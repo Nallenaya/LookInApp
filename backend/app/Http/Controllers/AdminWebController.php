@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Contracts\FaceRecognition\FaceRecognitionProvider;
+use App\Http\Controllers\Api\EmployeeRequestController;
 use App\Models\AttendanceSession;
 use App\Models\EmployeeRequest;
 use App\Models\FaceRecognitionLog;
@@ -1008,6 +1009,17 @@ class AdminWebController extends Controller
             $validated['end_time'] = null;
         }
 
+        if ($validated['type'] === 'cuti') {
+            $quotaError = EmployeeRequestController::validateCutiQuota(
+                $request->user()->id,
+                $validated['start_date'],
+                $validated['end_date'] ?? $validated['start_date']
+            );
+            if ($quotaError !== null) {
+                return back()->withInput()->with('error', $quotaError);
+            }
+        }
+
         EmployeeRequest::create([...$validated, 'user_id' => $request->user()->id]);
 
         return back()->with('success', 'Pengajuan berhasil dikirim.');
@@ -1026,6 +1038,17 @@ class AdminWebController extends Controller
             'status' => ['required', Rule::in(['approved', 'rejected'])],
             'reviewer_note' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        if ($validated['status'] === 'approved' && $employeeRequest->type === 'cuti') {
+            $quotaError = EmployeeRequestController::validateCutiQuota(
+                $employeeRequest->user_id,
+                (string) $employeeRequest->start_date,
+                $employeeRequest->end_date ? (string) $employeeRequest->end_date : null
+            );
+            if ($quotaError !== null) {
+                return back()->with('error', $quotaError);
+            }
+        }
 
         $employeeRequest->update([
             ...$validated,

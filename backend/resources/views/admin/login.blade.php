@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Login · LookIn Presensi</title>
+    <link rel="icon" type="image/png" href="{{ asset('assets/design/favicon.png') }}?v=2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -190,8 +191,13 @@
 
         .right-card .logo-img {
             max-width: 260px;
+            width: 100%;
+            height: auto;
             margin-bottom: 50px;
-            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
+            background: #FFFFFF;
+            padding: 14px 26px;
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
         }
 
         .quote-text {
@@ -254,7 +260,7 @@
     <!-- Right Pane: LookIn Card & Quote -->
     <div class="right-pane">
         <div class="right-card">
-            <img class="logo-img" src="{{ asset('assets/design/lookin-logo.png') }}" alt="LookIn" onerror="this.src='{{ asset('assets/design/logo.png') }}'">
+            <img class="logo-img" src="{{ asset('assets/design/lookin-logo.png') }}?v=2" width="260" height="52" alt="LookIn" onerror="this.src='{{ asset('assets/design/logo.png') }}?v=2'">
             <p class="quote-text">
                 “Kehadiran adalah langkah pertama menuju kesuksesan. Hadirlah untuk meraih keberhasilan.”
             </p>
