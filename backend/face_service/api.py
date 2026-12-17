@@ -22,11 +22,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from config import (API_KEY, BASE_DIR, DEEPFACE_DETECTOR, DEEPFACE_MODEL,
-                    PROC_DIR, REPORT_DIR, TEMPLATES_PATH, WEBCAM_DETECTOR,
+                    MIN_REGISTER_POSES, PROC_DIR, REGISTER_CONSISTENCY_THRESHOLD,
+                    REPORT_DIR, TEMPLATES_PATH, WEBCAM_DETECTOR, _slug,
                     load_threshold)
 from database import count_photos, get_conn, get_person_name, list_users, log_verification
 from face_utils import FaceDetector, extract_face, extract_face_with_box, list_dataset, load_images, parse_folder
-from matching import append_template, best_gallery_match, load_templates, match_score, save_templates
+from matching import (append_template, check_identity_consistency,
+                      check_same_person, load_templates, save_templates, verify_claim)
 from model import compute_embedding, compute_embeddings_batch, load_active_embedder, model_fingerprint
 from photo_store import delete_user_photos, save_face
 
@@ -37,8 +39,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-DETECTOR = FaceDetector(DEEPFACE_DETECTOR)
-LIVE_DETECTOR = DETECTOR if WEBCAM_DETECTOR == DEEPFACE_DETECTOR else FaceDetector(WEBCAM_DETECTOR)
+DETECTOR = FaceDetector(DEEPFACE_DETECTOR, fallback_backend="mtcnn")
+LIVE_DETECTOR = DETECTOR if WEBCAM_DETECTOR == DEEPFACE_DETECTOR else FaceDetector(WEBCAM_DETECTOR, fallback_backend="mtcnn")
 _INFER_LOCK = threading.Lock()
 _STATE_LOCK = threading.Lock()
 S = {}                      # state model (diganti utuh saat reload)
@@ -155,6 +157,19 @@ def _read(upload: UploadFile):
     return bgr
 
 
+def _detect_face_bytes(data: bytes, return_bgr=False):
+    """Deteksi + align + crop + cek kualitas DeepFace dari bytes."""
+    if not data:
+        return (None, "FILE_KOSONG", 0.0, None) if return_bgr else (None, "FILE_KOSONG", 0.0)
+    arr = np.frombuffer(data, np.uint8)
+    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if bgr is None:
+        return (None, "FILE_TIDAK_VALID", 0.0, None) if return_bgr else (None, "FILE_TIDAK_VALID", 0.0)
+    with _INFER_LOCK:
+        face, reason, q = extract_face(DETECTOR, bgr)
+    return (face, reason, q, bgr) if return_bgr else (face, reason, q)
+
+
 def _detect_face(upload: UploadFile, return_bgr=False):
     """Deteksi + align + crop + cek kualitas DeepFace. Return (face_rgb | None, reason, quality[, bgr])."""
     bgr = _read(upload)
@@ -176,12 +191,14 @@ def health():
     return {
         "status": "ok" if db_status == "ok" else "degraded",
         "database": db_status,
-        "model_type": f"deepface-{DEEPFACE_MODEL.lower()}",
+        "model_type": f"deepface-{_slug(DEEPFACE_MODEL)}",
         "model_name": DEEPFACE_MODEL,
         "model_loaded": st["model"] is not None,
         "model_version": st["version"],
         "known_user_ids": sorted(st["templates"].keys()),
         "threshold": st["threshold"],
+        "register_consistency_threshold": REGISTER_CONSISTENCY_THRESHOLD,
+        "min_register_poses": MIN_REGISTER_POSES,
         "detector": DETECTOR.kind,
         "retrain": dict(RETRAIN),
     }
@@ -224,6 +241,7 @@ def register(
     file: Annotated[UploadFile, File()],
     pose: Annotated[str, Form()] = "front",
     person_name: Annotated[Optional[str], Form()] = None,
+    replace: Annotated[bool, Form()] = False,
     x_api_key: Annotated[str, Header()] = "",
 ):
     """Simpan SATU foto wajah & ekstrak template DeepFace. Panggil per pose (front/left/right/down/up)."""
@@ -233,14 +251,38 @@ def register(
     if face is None:
         return {"success": False, "reason": reason, "pose": norm_pose,
                 "message": "Foto ditolak, ulangi."}
-    save_face(face, user_id, person_name, norm_pose, q, source="api", raw_bgr=bgr)
-    mdl = _snapshot()["model"]
+
+    st = _snapshot()
+    mdl = st["model"]
+    emb = None
     if mdl is not None:
         with _INFER_LOCK:
             emb = compute_embedding(mdl, face)
-        append_template(user_id, person_name or get_person_name(user_id), emb)
-        with _STATE_LOCK:
-            S["templates"] = load_templates()
+        existing = st["templates"].get(int(user_id))
+        if not replace and existing is not None:
+            ok_same, sim = check_same_person(
+                emb, existing["embeddings"], min_similarity=REGISTER_CONSISTENCY_THRESHOLD
+            )
+            if not ok_same:
+                return {
+                    "success": False,
+                    "reason": "WAJAH_TIDAK_KONSISTEN",
+                    "pose": norm_pose,
+                    "similarity": round(sim, 4),
+                    "threshold": REGISTER_CONSISTENCY_THRESHOLD,
+                    "message": "Foto ditolak: wajah tidak cocok dengan wajah pemilik akun yang sudah terdaftar.",
+                }
+
+    if replace:
+        delete_user_photos(user_id, source="api")
+    save_face(face, user_id, person_name, norm_pose, q, source="api", raw_bgr=bgr)
+    if mdl is not None and emb is not None:
+        if replace:
+            _sync_user_template(user_id, person_name)
+        else:
+            append_template(user_id, person_name or get_person_name(user_id), emb)
+            with _STATE_LOCK:
+                S["templates"] = load_templates()
     out = _register_response(user_id, 1)
     out.update(reason="OK", pose=norm_pose)
     return out
@@ -251,6 +293,7 @@ def register_batch(
     user_id: Annotated[int, Form()],
     person_name: Annotated[Optional[str], Form()] = None,
     replace: Annotated[bool, Form()] = True,
+    min_poses: Annotated[int, Form()] = MIN_REGISTER_POSES,
     front: Annotated[Optional[UploadFile], File()] = None,
     left: Annotated[Optional[UploadFile], File()] = None,
     right: Annotated[Optional[UploadFile], File()] = None,
@@ -259,7 +302,7 @@ def register_batch(
     x_api_key: Annotated[str, Header()] = "",
 ):
     """Simpan hingga 5 pose sekaligus (sesuai form Registrasi Wajah Web Admin IF).
-    replace=True hanya menimpa foto yang SEBELUMNYA didaftarkan lewat API (source=api)."""
+    Semua foto pose yang diunggah wajib valid (terdeteksi wajah) DAN milik satu orang yang sama."""
     _auth(x_api_key)
     uploads = [(p, f) for p, f in (
         ("front", front), ("left", left), ("right", right), ("down", down), ("up", up)
@@ -269,18 +312,96 @@ def register_batch(
 
     results, valid = [], []
     for pose_name, upload in uploads:
-        face, reason, q, bgr = _detect_face(upload, return_bgr=True)
+        raw_bytes = upload.file.read()
+        face, reason, q, bgr = _detect_face_bytes(raw_bytes, return_bgr=True)
         results.append({"pose": pose_name, "success": face is not None, "reason": reason})
         if face is not None:
             valid.append((pose_name, face, q, bgr))
 
-    if valid and replace:
+    required_poses = max(1, int(min_poses))
+    if len(uploads) < required_poses or len(valid) < len(uploads):
+        failed = [f"{r['pose']} ({r['reason']})" for r in results if not r["success"]]
+        n_photos = count_photos(user_id)
+        in_model = int(user_id) in _snapshot()["templates"]
+        msg = (
+            f"Registrasi ditolak: minimal {required_poses} foto pose wajib diunggah."
+            if len(uploads) < required_poses
+            else f"Registrasi ditolak: semua foto pose harus valid dan terdeteksi wajah (gagal: {', '.join(failed)})."
+        )
+        return {
+            "success": False,
+            "user_id": user_id,
+            "saved": 0,
+            "photos": n_photos,
+            "templates": n_photos,
+            "in_current_model": in_model,
+            "needs_retrain": False,
+            "reason": "POSE_TIDAK_LENGKAP",
+            "details": results,
+            "message": msg,
+        }
+
+    st = _snapshot()
+    mdl = st["model"]
+    if mdl is not None and len(valid) >= 2:
+        with _INFER_LOCK:
+            embs = compute_embeddings_batch(mdl, [face for _, face, _, _ in valid])
+        pose_list = [pose_name for pose_name, _, _, _ in valid]
+        ok_same, bad_idx, cons_info = check_identity_consistency(
+            embs, pose_names=pose_list, min_similarity=REGISTER_CONSISTENCY_THRESHOLD
+        )
+        for idx, res_item in enumerate(results):
+            res_item["consistency_score"] = cons_info["scores"][idx]
+        if not ok_same:
+            bad_poses = [pose_list[i] for i in bad_idx]
+            n_photos = count_photos(user_id)
+            in_model = int(user_id) in st["templates"]
+            return {
+                "success": False,
+                "user_id": user_id,
+                "saved": 0,
+                "photos": n_photos,
+                "templates": n_photos,
+                "in_current_model": in_model,
+                "needs_retrain": False,
+                "reason": "WAJAH_TIDAK_KONSISTEN",
+                "details": results,
+                "consistency": cons_info,
+                "message": (
+                    "Registrasi ditolak: seluruh foto pose harus milik satu orang yang sama "
+                    f"(wajah berbeda terdeteksi pada pose: {', '.join(bad_poses)})."
+                ),
+            }
+        if not replace and int(user_id) in st["templates"]:
+            anchor_idx = cons_info["anchor_index"]
+            ok_exist, sim_exist = check_same_person(
+                embs[anchor_idx], st["templates"][int(user_id)]["embeddings"],
+                min_similarity=REGISTER_CONSISTENCY_THRESHOLD,
+            )
+            if not ok_exist:
+                n_photos = count_photos(user_id)
+                return {
+                    "success": False,
+                    "user_id": user_id,
+                    "saved": 0,
+                    "photos": n_photos,
+                    "templates": n_photos,
+                    "in_current_model": True,
+                    "needs_retrain": False,
+                    "reason": "WAJAH_TIDAK_KONSISTEN",
+                    "details": results,
+                    "similarity": round(sim_exist, 4),
+                    "message": "Registrasi ditolak: wajah tidak cocok dengan pemilik akun yang sudah terdaftar.",
+                }
+
+    if replace:
         delete_user_photos(user_id, source="api")
     for pose_name, face, q, bgr in valid:
         save_face(face, user_id, person_name, pose_name, q, source="api", raw_bgr=bgr)
-    if valid:
-        _sync_user_template(user_id, person_name)
-    return _register_response(user_id, len(valid), results)
+    _sync_user_template(user_id, person_name)
+    out = _register_response(user_id, len(valid), results)
+    out["reason"] = "OK"
+    return out
 
 
 @app.delete("/register/{user_id}")
@@ -395,9 +516,10 @@ def verify(
 
     with _INFER_LOCK:
         emb = compute_embedding(st["model"], face)
-    score = match_score(emb, entry["embeddings"])
-    matched = score >= thr
-    predicted_uid, _, _ = best_gallery_match(emb, st["templates"])
+    res = verify_claim(emb, user_id, st["templates"], thr)
+    score = res["score"]
+    matched = res["matched"]
+    predicted_uid = res["predicted_uid"]
     person_name = get_person_name(user_id) or entry.get("name")
     log_verification(user_id, score, thr, matched, "OK", "api", predicted_uid)
     label = person_name or f"User {user_id}"

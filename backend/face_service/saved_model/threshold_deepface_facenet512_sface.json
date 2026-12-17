@@ -1,0 +1,11 @@
+{
+  "model_name": "Facenet512+SFace",
+  "threshold": 0.5369,
+  "metric": "deepface_facenet512_sface_cosine_centroid_median",
+  "target_far": 0.01,
+  "min_threshold": 0.48,
+  "accuracy": 0.9733,
+  "roc_auc": 0.9961,
+  "eer": 0.0192,
+  "from_tag": "deepface_loo"
+}

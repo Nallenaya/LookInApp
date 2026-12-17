@@ -28,33 +28,34 @@ def write_image(path, bgr):
 class FaceDetector:
     """Detektor + eye-alignment wajah menggunakan DeepFace.extract_faces."""
 
-    def __init__(self, prefer=DEEPFACE_DETECTOR, align=DEEPFACE_ALIGN, min_confidence=None):
+    def __init__(
+        self,
+        prefer=DEEPFACE_DETECTOR,
+        align=DEEPFACE_ALIGN,
+        min_confidence=None,
+        fallback_backend=None,
+    ):
         self.kind = prefer
         self.align = align
+        self.fallback_backend = fallback_backend if fallback_backend != prefer else None
         if min_confidence is None:
-            self.min_confidence = 0.85 if self.kind in ("mtcnn", "retinaface") else 0.25
+            self.min_confidence = 0.85 if self.kind in ("mtcnn", "retinaface") else (
+                0.55 if self.kind == "yunet" else 0.25
+            )
         else:
             self.min_confidence = float(min_confidence)
         # Preload backend detektor DeepFace ke cache singleton agar inferensi cepat
         modeling.build_model(task="face_detector", model_name=self.kind)
-        print(f"[INFO] Detektor wajah DeepFace: {self.kind} (align={self.align})")
+        if self.fallback_backend:
+            modeling.build_model(task="face_detector", model_name=self.fallback_backend)
+        fb_txt = f", fallback={self.fallback_backend}" if self.fallback_backend else ""
+        print(f"[INFO] Detektor wajah DeepFace: {self.kind} (align={self.align}{fb_txt})")
 
-    def detect_faces(self, bgr):
-        """Return list dict {'box': (x, y, w, h), 'face_rgb': uint8, 'confidence': float}, terbesar dulu."""
-        if bgr is None or bgr.size == 0:
-            return []
-        h, w = bgr.shape[:2]
-        scale = 1.0
-        img = bgr
-        max_dim = 480 if self.kind == "opencv" else 800
-        if max(h, w) > max_dim:
-            scale = float(max_dim) / max(h, w)
-            img = cv2.resize(bgr, (int(w * scale), int(h * scale)))
-
+    def _run_backend(self, img, scale, backend, min_conf):
         try:
             raw_faces = DeepFace.extract_faces(
                 img_path=img,
-                detector_backend=self.kind,
+                detector_backend=backend,
                 enforce_detection=True,
                 align=self.align,
                 color_face="rgb",
@@ -63,7 +64,7 @@ class FaceDetector:
         except ValueError:
             return []
         except Exception as exc:
-            print(f"[WARN] Deteksi DeepFace ({self.kind}) gagal: {exc}")
+            print(f"[WARN] Deteksi DeepFace ({backend}) gagal: {exc}")
             return []
 
         results = []
@@ -76,7 +77,7 @@ class FaceDetector:
             conf = item.get("confidence")
             if bw <= 0 or bh <= 0:
                 continue
-            if conf is not None and float(conf) < self.min_confidence:
+            if conf is not None and float(conf) < min_conf:
                 continue
             face_rgb = np.asarray(item["face"])
             if face_rgb.dtype != np.uint8:
@@ -97,6 +98,24 @@ class FaceDetector:
             })
 
         results.sort(key=lambda r: r["box"][2] * r["box"][3], reverse=True)
+        return results
+
+    def detect_faces(self, bgr):
+        """Return list dict {'box': (x, y, w, h), 'face_rgb': uint8, 'confidence': float}, terbesar dulu."""
+        if bgr is None or bgr.size == 0:
+            return []
+        h, w = bgr.shape[:2]
+        scale = 1.0
+        img = bgr
+        max_dim = 480 if self.kind in ("opencv", "yunet") else 800
+        if max(h, w) > max_dim:
+            scale = float(max_dim) / max(h, w)
+            img = cv2.resize(bgr, (int(w * scale), int(h * scale)))
+
+        results = self._run_backend(img, scale, self.kind, self.min_confidence)
+        if not results and self.fallback_backend:
+            fb_conf = 0.85 if self.fallback_backend in ("mtcnn", "retinaface") else 0.35
+            results = self._run_backend(img, scale, self.fallback_backend, fb_conf)
         return results
 
     def detect(self, bgr):

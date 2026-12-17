@@ -13,7 +13,7 @@ ap.add_argument("--dst", default=str(PROC_DIR))
 ap.add_argument("--detector", default=DEEPFACE_DETECTOR, choices=list(DEEPFACE_DETECTORS))
 args = ap.parse_args()
 
-det = FaceDetector(args.detector)
+det = FaceDetector(args.detector, fallback_backend="mtcnn")
 src, dst = Path(args.src), Path(args.dst)
 rejected, summary = [], {}
 

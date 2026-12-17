@@ -1,11 +1,11 @@
 [
   {
-    "name": "DeepFace (Facenet512)",
-    "arch": "DeepFace Facenet512 (Pretrained + L2 Cosine)",
-    "version": "deepface-facenet512-6d17f13847",
+    "name": "DeepFace (Facenet512+SFace)",
+    "arch": "DeepFace Facenet512+SFace (Pretrained + L2 Cosine)",
+    "version": "deepface-facenet512_sface-adb6e054f0",
     "identities": [
       "[1] Lintang (19 tpl)",
-      "[2] Azhara (12 tpl)",
+      "[2] Azhara (6 tpl)",
       "[3] Ika (13 tpl)",
       "[4] Azzah (6 tpl)",
       "[5] Fajar (6 tpl)",
@@ -14,15 +14,15 @@
       "[8] Khanza (5 tpl)",
       "[9] Faudan (4 tpl)"
     ],
-    "num_eval_photos": 81,
-    "accuracy": 0.9506172839506173,
-    "auc": 0.9839582380734644,
-    "eer": 0.05092592592592595,
-    "eer_threshold": 0.6170042157173157,
-    "frr": 0.14814814814814814,
-    "far": 0.004629629629629629,
-    "threshold": 0.7152,
-    "ms_per_img": 71.8062814814829,
+    "num_eval_photos": 75,
+    "accuracy": 0.9733333333333334,
+    "auc": 0.9961333333333333,
+    "eer": 0.01916666666666664,
+    "eer_threshold": 0.5336727201938629,
+    "frr": 0.05333333333333334,
+    "far": 0.01,
+    "threshold": 0.5369,
+    "ms_per_img": 244.27523599995766,
     "missing_classes": []
   }
 ]

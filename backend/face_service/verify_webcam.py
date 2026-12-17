@@ -1,4 +1,4 @@
-"""Demo webcam cepat & mulus (non-mirror, background inference) + MySQL -- Full DeepFace.
+"""Demo webcam cepat & mulus (non-mirror, 2-thread tracking + anti-flicker lock) -- Full DeepFace.
   python verify_webcam.py register --user-id 5 --name Andi   # simpan ke dataset/raw + processed + DB + template
   python verify_webcam.py verify   --user-id 1               # presensi 1:1 real-time
 SPASI = ambil foto / catat presensi | C = auto-capture 6 foto (mode register)
@@ -12,11 +12,12 @@ import cv2
 import numpy as np
 
 from config import (DEEPFACE_DETECTORS, DEEPFACE_MODEL, DEEPFACE_MODELS,
-                    PROC_DIR, WEBCAM_DETECTOR, load_threshold,
-                    templates_path_for)
+                    PROC_DIR, REGISTER_CONSISTENCY_THRESHOLD, WEBCAM_DETECTOR,
+                    load_threshold, templates_path_for)
 from database import count_photos, get_person_name, log_verification
 from face_utils import FaceDetector, extract_face_with_box, list_dataset, load_images, parse_folder
-from matching import append_template, best_gallery_match, load_templates, match_score, save_templates
+from matching import (append_template, check_same_person, load_templates,
+                      save_templates, verify_claim)
 from model import compute_embedding, compute_embeddings_batch, load_active_embedder
 from photo_store import save_face
 from webcam_ui import draw_webcam_overlay, open_camera
@@ -76,6 +77,18 @@ def _ensure_templates(embedder, tpl_path):
     return templates
 
 
+def _smooth_box(prev_box, new_box, alpha=0.60):
+    if new_box is None:
+        return None
+    if prev_box is None:
+        return new_box
+    dx = abs(new_box[0] - prev_box[0])
+    dy = abs(new_box[1] - prev_box[1])
+    if max(dx, dy) > max(prev_box[2], new_box[2]) * 0.55:
+        return new_box
+    return tuple(int(round(alpha * n + (1.0 - alpha) * p)) for p, n in zip(prev_box, new_box))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["register", "verify"])
@@ -103,7 +116,9 @@ def main():
         "person_name": _safe_name(args.user_id, args.name),
         "latest_frame": None,
         "box": None,
+        "last_box_t": 0.0,
         "face": None,
+        "pending_verify": None,   # (uid, face_rgb, q, ts)
         "reason": "WAJAH_TIDAK_TERDETEKSI",
         "q": 0.0,
         "status": "scanning",
@@ -111,6 +126,9 @@ def main():
         "b_sub": "Mendeteksi...",
         "b_extra": "",
         "last_pred": None,
+        "ema_score": None,
+        "fail_streak": 0,
+        "last_verified_t": 0.0,
         "auto_cap_left": 0,
         "last_cap_t": 0.0,
         "pose_idx": 0,
@@ -121,7 +139,7 @@ def main():
         "stop": False,
     }
 
-    def worker():
+    def tracker_worker():
         nonlocal templates
         while True:
             with lock:
@@ -132,6 +150,8 @@ def main():
                 uid = state["user_id"]
                 pname = state["person_name"]
                 pose_i = state["pose_idx"]
+                prev_box = state["box"]
+                last_box_t = state["last_box_t"]
             if frame is None:
                 time.sleep(0.01)
                 continue
@@ -139,9 +159,17 @@ def main():
             box, face, reason, q = extract_face_with_box(det, frame)
             now = time.monotonic()
 
+            if box is not None:
+                smooth_b = _smooth_box(prev_box, box)
+                last_box_t = now
+            elif prev_box is not None and (now - last_box_t) <= 0.35:
+                smooth_b = prev_box
+            else:
+                smooth_b = None
+
             if args.mode == "register":
                 if face is None:
-                    st = "rejected" if box is not None else "scanning"
+                    st = "rejected" if smooth_b is not None else "scanning"
                     b_sub = REASON_TEXT.get(reason, reason)
                     b_extra = f"Pose: {PROMPTS[pose_i % len(PROMPTS)]}"
                 else:
@@ -149,14 +177,25 @@ def main():
                     b_sub = "Siap Foto"
                     b_extra = f"Kualitas {q:.0f} | Pose: {PROMPTS[pose_i % len(PROMPTS)]}"
                 with lock:
-                    state.update(box=box, face=face, reason=reason, q=q,
-                                 status=st, b_title=pname, b_sub=b_sub, b_extra=b_extra)
+                    state.update(box=smooth_b, last_box_t=last_box_t, face=face,
+                                 reason=reason, q=q, status=st, b_title=pname,
+                                 b_sub=b_sub, b_extra=b_extra)
                     if (face is not None and state["auto_cap_left"] > 0
                             and now - state["last_cap_t"] >= 0.45):
+                        emb = compute_embedding(embedder, face)
+                        existing = templates.get(uid)
+                        if existing is not None:
+                            ok_same, sim = check_same_person(
+                                emb, existing["embeddings"], min_similarity=REGISTER_CONSISTENCY_THRESHOLD
+                            )
+                            if not ok_same:
+                                state["auto_cap_left"] = 0
+                                state["banner_msg"] = f"Ditolak: wajah berbeda dari pemilik akun ({sim:.2f})"
+                                state["banner_until"] = now + 3.0
+                                continue
                         pose_name = PROMPTS[state["pose_idx"] % len(PROMPTS)]
                         rel = save_face(face, uid, args.name or pname,
                                         POSE[pose_name], q, source="webcam", raw_bgr=frame)
-                        emb = compute_embedding(embedder, face)
                         append_template(uid, args.name or pname, emb, path=tpl_path)
                         templates = load_templates(tpl_path)
                         state["pose_idx"] += 1
@@ -167,46 +206,94 @@ def main():
                         state["banner_msg"] = f"Tersimpan: {rel} ({n_tot if n_tot is not None else '?'} foto)"
                         state["banner_until"] = now + 2.5
             else:
+                with lock:
+                    state["box"] = smooth_b
+                    state["last_box_t"] = last_box_t
+                    state["face"] = face
+                    state["reason"] = reason
+                    state["q"] = q
+                    entry = templates.get(uid)
+                    if entry is None:
+                        state.update(status="rejected", b_title=pname, b_sub="Belum Terdaftar",
+                                     b_extra="Daftar dulu atau enroll_from_folder.py",
+                                     last_pred=None, pending_verify=None)
+                    elif smooth_b is None:
+                        if now - last_box_t > 0.45:
+                            state.update(status="scanning", b_title=pname, b_sub="Mendeteksi...",
+                                         b_extra="", last_pred=None, ema_score=None,
+                                         fail_streak=0, pending_verify=None)
+                    elif face is not None:
+                        state["pending_verify"] = (uid, face, q, now)
+                    else:
+                        # Frame sempat blur/miring saat wajah bergerak: tahan status Verified sementara (1.2 dtk)
+                        held_ok = state["status"] == "verified" and (now - state["last_verified_t"] <= 1.2)
+                        if not held_ok:
+                            state.update(status="rejected", b_title=pname,
+                                         b_sub=REASON_TEXT.get(reason, reason), b_extra="")
+            time.sleep(0.01)
+
+    def verify_worker():
+        while True:
+            with lock:
+                if state["stop"]:
+                    return
+                job = state["pending_verify"]
+                state["pending_verify"] = None
+            if job is None:
+                time.sleep(0.015)
+                continue
+
+            uid, face, q, _ = job
+            emb = compute_embedding(embedder, face)
+            now = time.monotonic()
+
+            with lock:
+                if state["user_id"] != uid:
+                    continue
+                pname = state["person_name"]
                 entry = templates.get(uid)
                 if entry is None:
-                    with lock:
-                        state.update(box=box, face=face, reason=reason, q=q,
-                                     status="rejected", b_title=pname, b_sub="Belum Terdaftar",
-                                     b_extra="Daftar dulu atau enroll_from_folder.py", last_pred=None)
-                elif face is None:
-                    st = "rejected" if box is not None else "scanning"
-                    with lock:
-                        state.update(box=box, face=None, reason=reason, q=q,
-                                     status=st, b_title=pname,
-                                     b_sub=REASON_TEXT.get(reason, reason), b_extra="", last_pred=None)
+                    continue
+                res = verify_claim(emb, uid, templates, threshold)
+                raw_score = res["score"]
+                ema = raw_score if state["ema_score"] is None else (0.65 * raw_score + 0.35 * state["ema_score"])
+                state["ema_score"] = ema
+
+                score_eff = ema if not res["cross_identity"] else raw_score
+                matched = (score_eff >= threshold) and not res["cross_identity"]
+                pred_info = (score_eff, matched, res["predicted_uid"], res["predicted_name"], res["predicted_score"])
+
+                if matched:
+                    state["fail_streak"] = 0
+                    state["last_verified_t"] = now
+                    state.update(status="verified", b_title=pname, b_sub="Verified",
+                                 b_extra=f"Skor {score_eff * 100:.1f}%", last_pred=pred_info)
+                    if args.auto and now - state["last_auto_log_t"] >= 5.0:
+                        state["last_auto_log_t"] = now
+                        _safe_log(uid, score_eff, threshold, True, "OK", res["predicted_uid"])
+                        jam = datetime.now().strftime("%H:%M:%S")
+                        state["banner_msg"] = f"Presensi Tercatat Otomatis ({pname}) - {jam}"
+                        state["banner_until"] = now + 3.0
+                        print(f"[PRESENSI AUTO] user_id={uid} ({pname}) skor={score_eff:.3f} jam={jam}")
                 else:
-                    emb = compute_embedding(embedder, face)
-                    score = match_score(emb, entry["embeddings"])
-                    matched = score >= threshold
-                    pred_uid, pred_name, pred_s = best_gallery_match(emb, templates)
-                    pred_info = (score, matched, pred_uid, pred_name, pred_s)
-                    if matched:
-                        st, b_sub = "verified", "Verified"
-                        b_extra = f"Skor {score * 100:.1f}%"
-                    else:
-                        st, b_sub = "rejected", "Tidak Cocok"
-                        b_extra = f"Mirip: {pred_name} ({pred_s * 100:.0f}%)"
-                    with lock:
-                        state.update(box=box, face=face, reason="OK", q=q,
-                                     status=st, b_title=pname, b_sub=b_sub, b_extra=b_extra,
-                                     last_pred=pred_info)
-                        if matched and args.auto and now - state["last_auto_log_t"] >= 5.0:
-                            state["last_auto_log_t"] = now
-                            _safe_log(uid, score, threshold, True, "OK", pred_uid)
-                            jam = datetime.now().strftime("%H:%M:%S")
-                            state["banner_msg"] = f"Presensi Tercatat Otomatis ({pname}) - {jam}"
-                            state["banner_until"] = now + 3.0
-                            print(f"[PRESENSI AUTO] user_id={uid} ({pname}) skor={score:.3f} jam={jam}")
+                    state["fail_streak"] += 1
+                    # Tolak langsung jika wajah cocok ke akun lain, atau gagal 2 frame berturut-turut
+                    hold_verified = (
+                        not res["cross_identity"]
+                        and state["status"] == "verified"
+                        and state["fail_streak"] < 2
+                        and (now - state["last_verified_t"] <= 1.2)
+                    )
+                    if not hold_verified:
+                        state.update(status="rejected", b_title=pname, b_sub="Tidak Cocok",
+                                     b_extra=f"Skor {raw_score * 100:.1f}%", last_pred=pred_info)
 
-            time.sleep(0.02)
-
-    t = threading.Thread(target=worker, daemon=True)
-    t.start()
+    t_track = threading.Thread(target=tracker_worker, daemon=True)
+    t_track.start()
+    t_ver = None
+    if args.mode == "verify":
+        t_ver = threading.Thread(target=verify_worker, daemon=True)
+        t_ver.start()
 
     flip_cam = args.flip
     try:
@@ -274,7 +361,15 @@ def main():
                 with lock:
                     state["user_id"] = new_uid
                     state["person_name"] = new_name
+                    state["b_title"] = new_name
+                    state["b_sub"] = "Mendeteksi..."
+                    state["b_extra"] = ""
+                    state["status"] = "scanning"
                     state["last_pred"] = None
+                    state["ema_score"] = None
+                    state["fail_streak"] = 0
+                    state["last_verified_t"] = 0.0
+                    state["pending_verify"] = None
                     state["banner_msg"] = f"Pindah target ke {new_name} (ID {new_uid})"
                     state["banner_until"] = now + 2.0
                 continue
@@ -287,10 +382,20 @@ def main():
                         state["banner_msg"] = f"Ditolak: {REASON_TEXT.get(cur_reason, cur_reason)}"
                         state["banner_until"] = now + 2.5
                     continue
+                emb = compute_embedding(embedder, cur_face)
+                existing = templates.get(uid)
+                if existing is not None:
+                    ok_same, sim = check_same_person(
+                        emb, existing["embeddings"], min_similarity=REGISTER_CONSISTENCY_THRESHOLD
+                    )
+                    if not ok_same:
+                        with lock:
+                            state["banner_msg"] = f"Ditolak: wajah berbeda dari pemilik akun ({sim:.2f})"
+                            state["banner_until"] = now + 3.0
+                        continue
                 pose_name = PROMPTS[pose_i % len(PROMPTS)]
                 rel = save_face(cur_face, uid, args.name or pname,
                                 POSE[pose_name], cur_q, source="webcam", raw_bgr=frame)
-                emb = compute_embedding(embedder, cur_face)
                 append_template(uid, args.name or pname, emb, path=tpl_path)
                 templates = load_templates(tpl_path)
                 n_tot = _safe_count(uid)
@@ -311,7 +416,7 @@ def main():
                         state["banner_msg"] = "Wajah belum siap/valid untuk dicatat"
                         state["banner_until"] = now + 2.5
                     continue
-                score, matched, pred_uid, pred_name, pred_s = last_pred
+                score, matched, pred_uid, _, _ = last_pred
                 _safe_log(uid, score, threshold, matched, "OK", pred_uid)
                 jam = datetime.now().strftime("%H:%M:%S")
                 with lock:
@@ -319,13 +424,15 @@ def main():
                         state["banner_msg"] = f"BERHASIL PRESENSI - {pname} ({score * 100:.1f}%) | {jam}"
                         print(f"[PRESENSI BERHASIL] user_id={uid} ({pname}) skor={score:.3f} jam={jam}")
                     else:
-                        state["banner_msg"] = f"DITOLAK - Bukan {pname} (terbaca {pred_name} {pred_s * 100:.0f}%)"
-                        print(f"[DITOLAK] target user_id={uid} ({pname}) tebakan={pred_name} s={pred_s:.3f}")
+                        state["banner_msg"] = f"DITOLAK - Wajah tidak cocok dengan {pname} ({score * 100:.1f}%)"
+                        print(f"[DITOLAK] target user_id={uid} ({pname}) skor={score:.3f}")
                     state["banner_until"] = now + 3.5
     finally:
         with lock:
             state["stop"] = True
-        t.join(timeout=1.0)
+        t_track.join(timeout=1.0)
+        if t_ver is not None:
+            t_ver.join(timeout=1.0)
         cap.release()
         cv2.destroyAllWindows()
 

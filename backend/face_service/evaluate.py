@@ -121,7 +121,7 @@ def evaluate_deepface(
         out_thr.write_text(json.dumps({
             "model_name": model_name,
             "threshold": round(threshold, 4),
-            "metric": f"deepface_{_slug(model_name)}_cosine_top3",
+            "metric": f"deepface_{_slug(model_name)}_cosine_centroid_median",
             "target_far": target_far,
             "min_threshold": float(min_thr),
             "accuracy": round(acc, 4),

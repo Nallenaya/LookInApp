@@ -45,3 +45,5 @@ Atur environment variable sebelum menjalankan API/skrip:
 - `DEEPFACE_MODEL`: `Facenet512` (default), `ArcFace`, `Facenet`, `SFace`, `GhostFaceNet`, `VGG-Face`
 - `DEEPFACE_DETECTOR`: `mtcnn` (default), `retinaface`, `opencv`, `ssd`, `yunet`, `mediapipe`
 - `WEBCAM_DETECTOR`: `opencv` (default cepat), `mtcnn`, `retinaface`, `yunet`
+- `REGISTER_CONSISTENCY_THRESHOLD`: ambang kemiripan antar-pose dalam satu registrasi (default `0.60` untuk `Facenet512`; menolak registrasi jika foto pose berisi orang berbeda -> `reason: WAJAH_TIDAK_KONSISTEN`)
+- `MIN_REGISTER_POSES`: minimal pose yang harus dikirim pada `/register-batch` (default `1`; seluruh pose yang dikirim wajib valid/terdeteksi wajah atau ditolak -> `reason: POSE_TIDAK_LENGKAP`)

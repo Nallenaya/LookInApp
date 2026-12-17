@@ -1,11 +1,11 @@
-"""Pencocokan embedding DeepFace (cosine similarity) & penyimpanan template wajah.
+"""Pencocokan embedding DeepFace (cosine similarity), validasi konsistensi identitas, & template.
 Dipakai bersama oleh evaluate.py, enroll_from_folder.py, verify_webcam.py, dan api.py."""
 import json
 from pathlib import Path
 
 import numpy as np
 
-from config import TEMPLATES_PATH
+from config import CROSS_IDENTITY_MARGIN, REGISTER_CONSISTENCY_THRESHOLD, TEMPLATES_PATH
 
 
 def cosine_sim(a, b):
@@ -13,18 +13,65 @@ def cosine_sim(a, b):
     return np.asarray(a, dtype="float32") @ np.asarray(b, dtype="float32").T
 
 
-def match_score(query_emb, user_embs, top_k=3):
-    """Skor kecocokan 1:1 untuk satu user (rata-rata top-k similarity tertinggi).
-    Mengakomodasi variasi pose/pencahayaan antar foto dataset dan kamera live."""
+def match_score(query_emb, user_embs):
+    """Skor kecocokan 1:1 untuk satu user (rata-rata centroid & median similarity).
+    Mengakomodasi variasi pose sekaligus mencegah template campuran/outlier meloloskan dua orang."""
     arr = np.asarray(user_embs, dtype="float32")
     if arr.ndim == 1:
         arr = arr[None, :]
     if len(arr) == 0:
         return 0.0
-    sims = np.sort(arr @ np.asarray(query_emb, dtype="float32"))[::-1]
-    effective_k = 2 if len(arr) <= 6 else top_k
-    k = min(effective_k, len(sims))
-    return float(sims[:k].mean())
+    q = np.asarray(query_emb, dtype="float32")
+    sims = arr @ q
+    if len(sims) == 1:
+        return float(sims[0])
+    centroid = arr.mean(axis=0)
+    c_norm = float(np.linalg.norm(centroid))
+    centroid_sim = float(q @ (centroid / max(c_norm, 1e-8)))
+    median_sim = float(np.median(sims))
+    return float(0.5 * centroid_sim + 0.5 * median_sim)
+
+
+def check_identity_consistency(embs, pose_names=None, min_similarity=REGISTER_CONSISTENCY_THRESHOLD):
+    """Pastikan seluruh embedding dalam 1 batch registrasi berasal dari ORANG YANG SAMA.
+    Anchor menggunakan medoid (foto dengan rata-rata kemiripan tertinggi terhadap foto lain).
+    Return (is_consistent: bool, inconsistent_indices: list[int], info: dict)."""
+    arr = np.asarray(embs, dtype="float32")
+    if arr.ndim != 2 or len(arr) <= 1:
+        return True, [], {"anchor_index": 0, "scores": [1.0] * len(arr), "min_similarity": 1.0}
+
+    S = arr @ arr.T
+    S_no_diag = S.copy()
+    np.fill_diagonal(S_no_diag, np.nan)
+    anchor_idx = int(np.nanargmax(np.nanmean(S_no_diag, axis=1)))
+
+    anchor_sims = S[:, anchor_idx]
+    bad_indices = [
+        i for i in range(len(arr))
+        if i != anchor_idx and float(anchor_sims[i]) < float(min_similarity)
+    ]
+    info = {
+        "anchor_index": anchor_idx,
+        "anchor_pose": pose_names[anchor_idx] if pose_names else str(anchor_idx),
+        "threshold": float(min_similarity),
+        "min_similarity": float(anchor_sims.min()),
+        "scores": [round(float(v), 4) for v in anchor_sims],
+    }
+    return len(bad_indices) == 0, bad_indices, info
+
+
+def check_same_person(new_emb, existing_embs, min_similarity=REGISTER_CONSISTENCY_THRESHOLD):
+    """Cek apakah embedding baru konsisten dengan template existing milik user_id."""
+    arr = np.asarray(existing_embs, dtype="float32")
+    if arr.ndim == 1:
+        arr = arr[None, :]
+    if len(arr) == 0:
+        return True, 1.0
+    q = np.asarray(new_emb, dtype="float32")
+    centroid = arr.mean(axis=0)
+    c_norm = float(np.linalg.norm(centroid))
+    sim = float(q @ (centroid / max(c_norm, 1e-8)))
+    return sim >= float(min_similarity), sim
 
 
 def best_gallery_match(query_emb, templates):
@@ -35,6 +82,40 @@ def best_gallery_match(query_emb, templates):
         if s > best_s:
             best_uid, best_name, best_s = int(uid), entry.get("name") or f"User {uid}", s
     return best_uid, best_name, float(best_s)
+
+
+def verify_claim(query_emb, user_id, templates, threshold, margin=CROSS_IDENTITY_MARGIN):
+    """Verifikasi 1:1 terhadap user_id + Cross-Identity Guard.
+    Cocok HANYA jika:
+      1) skor ke user_id >= threshold, DAN
+      2) tidak ada akun lain yang skornya >= max(threshold, score + margin)."""
+    uid = int(user_id)
+    entry = templates.get(uid)
+    if entry is None:
+        return {
+            "matched": False,
+            "score": 0.0,
+            "predicted_uid": None,
+            "predicted_name": None,
+            "predicted_score": 0.0,
+            "cross_identity": False,
+        }
+    score = match_score(query_emb, entry["embeddings"])
+    pred_uid, pred_name, pred_score = best_gallery_match(query_emb, templates)
+    cross = (
+        pred_uid is not None
+        and pred_uid != uid
+        and pred_score >= max(float(threshold), score + float(margin))
+    )
+    matched = (score >= float(threshold)) and not cross
+    return {
+        "matched": bool(matched),
+        "score": float(score),
+        "predicted_uid": pred_uid,
+        "predicted_name": pred_name,
+        "predicted_score": float(pred_score),
+        "cross_identity": bool(cross),
+    }
 
 
 def load_templates(path=None):

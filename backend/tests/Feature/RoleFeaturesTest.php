@@ -523,6 +523,50 @@ class RoleFeaturesTest extends TestCase
             ->assertJsonPath('leave_balance.remaining_days', 7);
     }
 
+    public function test_deepface_provider_reports_inconsistent_and_multi_face_rejections_and_rolls_back_admin_face_update(): void
+    {
+        Storage::fake('public');
+        config()->set('services.face_recognition.enabled', true);
+        config()->set('services.face_recognition.url', 'http://127.0.0.1:8001');
+
+        \Illuminate\Support\Facades\Http::fake([
+            '127.0.0.1:8001/register-batch' => \Illuminate\Support\Facades\Http::response([
+                'success' => false,
+                'saved' => 0,
+                'reason' => 'WAJAH_TIDAK_KONSISTEN',
+                'message' => 'Registrasi ditolak: seluruh foto pose harus milik satu orang yang sama (wajah berbeda terdeteksi pada pose: left).',
+            ], 200),
+            '127.0.0.1:8001/verify' => \Illuminate\Support\Facades\Http::response([
+                'success' => false,
+                'matched' => false,
+                'reason' => 'LEBIH_DARI_SATU_WAJAH',
+            ], 200),
+        ]);
+
+        $admin = $this->makeUser('admin');
+        $employee = $this->makeUser('karyawan');
+        $employee->update(['face_depan' => 'faces/original_front.jpg']);
+        Storage::disk('public')->put('faces/original_front.jpg', 'orig');
+
+        $this->actingAs($admin);
+        $this->put("/admin/karyawan/{$employee->id}", [
+            'name' => $employee->name,
+            'email' => $employee->email,
+            'face_samping_kiri' => UploadedFile::fake()->image('other_person.jpg'),
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertSame('faces/original_front.jpg', $employee->fresh()->face_depan);
+        $this->assertNull($employee->fresh()->face_samping_kiri);
+
+        $provider = app(\App\Services\FaceRecognition\DeepFaceRecognitionProvider::class);
+        $matched = $provider->verify($employee, UploadedFile::fake()->image('two_faces.jpg'));
+        $this->assertFalse($matched);
+        $this->assertSame(
+            'Terdeteksi lebih dari satu wajah. Pastikan hanya wajah Anda sendiri yang terlihat.',
+            $provider->lastVerificationResult()['message']
+        );
+    }
+
     private function makeUser(string $role): User
     {
         static $index = 0;

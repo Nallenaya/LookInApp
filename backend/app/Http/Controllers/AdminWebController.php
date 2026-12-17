@@ -684,18 +684,31 @@ class AdminWebController extends Controller
 
         // Check for face uploads
         $angles = ['face_depan', 'face_samping_kiri', 'face_samping_kanan', 'face_menunduk', 'face_menengadah'];
+        $previousFaces = [];
+        $newlyStoredFiles = [];
         $poseFiles = [];
         foreach ($angles as $angle) {
+            $previousFaces[$angle] = $employee->{$angle};
             if ($request->hasFile($angle)) {
                 $uploaded = $request->file($angle);
                 $path = $uploaded->store('faces', 'public');
                 $validated[$angle] = $path;
+                $newlyStoredFiles[] = $path;
                 $poseFiles[$angle] = $uploaded;
             }
         }
 
         $employee->update($validated);
-        $syncWarning = $this->syncFaceService($employee, $poseFiles, $request);
+        $syncWarning = $this->syncFaceService($employee, $poseFiles, $request, $previousFaces);
+
+        if ($syncWarning !== null && str_contains(strtolower($syncWarning), 'ditolak')) {
+            $employee->forceFill($previousFaces)->save();
+            foreach ($newlyStoredFiles as $storedPath) {
+                Storage::disk('public')->delete($storedPath);
+            }
+
+            return back()->withInput()->with('error', $syncWarning);
+        }
 
         return $syncWarning
             ? back()->with('success', 'Data karyawan berhasil diperbarui.')->with('warning', $syncWarning)
@@ -725,8 +738,9 @@ class AdminWebController extends Controller
 
     /**
      * @param  array<string, UploadedFile>  $poseFiles
+     * @param  array<string, ?string>  $previousFaces
      */
-    private function syncFaceService(User $user, array $poseFiles, Request $request): ?string
+    private function syncFaceService(User $user, array $poseFiles, Request $request, array $previousFaces = []): ?string
     {
         if ($poseFiles === [] || ! config('services.face_recognition.enabled')) {
             return null;
@@ -735,7 +749,25 @@ class AdminWebController extends Controller
         try {
             $provider = app(FaceRecognitionProvider::class);
             if ($provider instanceof DeepFaceRecognitionProvider) {
-                $provider->enrollBatch($user, $poseFiles);
+                $combinedPoses = $poseFiles;
+                $disk = Storage::disk('public');
+                foreach (['face_depan', 'face_samping_kiri', 'face_samping_kanan', 'face_menunduk', 'face_menengadah'] as $angle) {
+                    if (isset($combinedPoses[$angle])) {
+                        continue;
+                    }
+                    $existingPath = $previousFaces[$angle] ?? $user->{$angle};
+                    if (is_string($existingPath) && $existingPath !== '' && ! str_starts_with($existingPath, 'assets/') && $disk->exists($existingPath)) {
+                        $contents = $disk->get($existingPath);
+                        if (is_string($contents) && $contents !== '') {
+                            $combinedPoses[$angle] = [
+                                'contents' => $contents,
+                                'filename' => basename($existingPath) ?: "{$angle}.jpg",
+                            ];
+                        }
+                    }
+                }
+
+                $provider->enrollBatch($user, $combinedPoses, true);
             } else {
                 $first = reset($poseFiles);
                 if ($first instanceof UploadedFile) {

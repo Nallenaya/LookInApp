@@ -21,7 +21,7 @@ from config import (DEEPFACE_MODEL, DEEPFACE_MODELS, PROC_DIR, REPORT_DIR,
                     threshold_path_for)
 from face_utils import list_dataset, load_images, parse_folder
 from matching import load_templates, match_score
-from model import (compute_embeddings_batch, find_weights_file,
+from model import (compute_embeddings_batch, find_weights_files,
                    load_active_embedder, model_fingerprint)
 
 
@@ -104,11 +104,11 @@ def _describe_deepface_models(model_names):
     """Kumpulkan metadata model DeepFace yang dipilih/tersedia."""
     entries = []
     for name in model_names:
-        wf = find_weights_file(name)
-        size_mb = wf.stat().st_size / (1024 * 1024) if wf and wf.exists() else 0.0
+        wfs = find_weights_files(name)
+        size_mb = sum(f.stat().st_size for f in wfs if f.exists()) / (1024 * 1024)
         mtime = (
-            datetime.fromtimestamp(wf.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
-            if wf and wf.exists() else "belum diunduh"
+            datetime.fromtimestamp(wfs[0].stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+            if wfs and wfs[0].exists() else "belum diunduh"
         )
         tpl_p = templates_path_for(name)
         identities = []
@@ -125,7 +125,7 @@ def _describe_deepface_models(model_names):
             "name": f"DeepFace ({name})",
             "model_name": name,
             "arch": f"DeepFace {name} (Pretrained + L2 Cosine)",
-            "weights_file": wf.name if wf else "(auto-download)",
+            "weights_file": ", ".join(f.name for f in wfs) if wfs else "(auto-download)",
             "size_mb": size_mb,
             "mtime": mtime,
             "version": model_fingerprint(name),

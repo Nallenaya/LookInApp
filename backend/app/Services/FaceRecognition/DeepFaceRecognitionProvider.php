@@ -55,7 +55,7 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
      * @param  array<string, UploadedFile>  $poseFiles  Keys may be front/left/right/down/up or face_* column names.
      * @return array<string, mixed>
      */
-    public function enrollBatch(User $user, array $poseFiles): array
+    public function enrollBatch(User $user, array $poseFiles, bool $replace = true): array
     {
         $poseMap = [
             'face_depan' => 'front',
@@ -75,7 +75,7 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
         $attachedCount = 0;
 
         foreach ($poseFiles as $key => $file) {
-            if (! $file instanceof UploadedFile) {
+            if (! ($file instanceof UploadedFile || (is_array($file) && isset($file['contents'], $file['filename'])))) {
                 continue;
             }
             $mappedPose = $poseMap[$key] ?? null;
@@ -83,11 +83,19 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
                 continue;
             }
 
-            $pending->attach(
-                $mappedPose,
-                $file->get(),
-                $file->getClientOriginalName() ?: "{$mappedPose}.jpg"
-            );
+            if ($file instanceof UploadedFile) {
+                $pending->attach(
+                    $mappedPose,
+                    $file->get(),
+                    $file->getClientOriginalName() ?: "{$mappedPose}.jpg"
+                );
+            } else {
+                $pending->attach(
+                    $mappedPose,
+                    (string) $file['contents'],
+                    (string) $file['filename']
+                );
+            }
             $attachedCount++;
         }
 
@@ -98,7 +106,7 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
         $response = $pending->post('/register-batch', [
             'user_id' => (string) $user->id,
             'person_name' => $user->name,
-            'replace' => 'true',
+            'replace' => $replace ? 'true' : 'false',
         ]);
 
         if (! $response->successful()) {
@@ -408,12 +416,14 @@ class DeepFaceRecognitionProvider implements FaceRecognitionProvider
         }
 
         return match ($reason) {
-            'NO_FACE' => 'Wajah tidak terdeteksi pada foto. Pastikan wajah berada di dalam bingkai kamera.',
-            'MULTIPLE_FACES' => 'Terdeteksi lebih dari satu wajah. Pastikan hanya wajah Anda sendiri yang terlihat.',
-            'FACE_TOO_SMALL' => 'Wajah terlalu jauh dari kamera. Posisikan wajah lebih dekat.',
-            'BLURRY' => 'Foto terlalu buram. Tahan kamera dengan stabil lalu coba lagi.',
-            'TOO_DARK' => 'Pencahayaan terlalu gelap. Pindah ke tempat yang lebih terang.',
-            'TOO_BRIGHT' => 'Pencahayaan terlalu silau. Hindari cahaya langsung di belakang Anda.',
+            'NO_FACE', 'WAJAH_TIDAK_TERDETEKSI' => 'Wajah tidak terdeteksi pada foto. Pastikan wajah berada di dalam bingkai kamera.',
+            'MULTIPLE_FACES', 'LEBIH_DARI_SATU_WAJAH' => 'Terdeteksi lebih dari satu wajah. Pastikan hanya wajah Anda sendiri yang terlihat.',
+            'FACE_TOO_SMALL', 'WAJAH_TERLALU_KECIL' => 'Wajah terlalu jauh dari kamera. Posisikan wajah lebih dekat.',
+            'BLURRY', 'FOTO_BURAM' => 'Foto terlalu buram. Tahan kamera dengan stabil lalu coba lagi.',
+            'TOO_DARK', 'TERLALU_GELAP' => 'Pencahayaan terlalu gelap. Pindah ke tempat yang lebih terang.',
+            'TOO_BRIGHT', 'TERLALU_TERANG' => 'Pencahayaan terlalu silau. Hindari cahaya langsung di belakang Anda.',
+            'WAJAH_TIDAK_KONSISTEN' => 'Wajah tidak cocok dengan pemilik akun yang terdaftar. Pastikan semua foto berasal dari orang yang sama.',
+            'POSE_TIDAK_LENGKAP' => 'Semua foto pose harus valid dan menampilkan wajah yang jelas.',
             'WAJAH_BELUM_TERDAFTAR', 'AKUN_BELUM_DI_MODEL' => 'Wajah Anda belum terdaftar. Silakan lakukan registrasi wajah terlebih dahulu.',
             default => 'Verifikasi wajah tidak cocok dengan akun yang sedang login.',
         };
